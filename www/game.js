@@ -63,7 +63,7 @@
     scale = w / W; H = h / scale; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); buildBg();
   }
 
-  // ---------- terrain : planète-cube géante ou mur ; on le creuse par le haut ----------
+  // ---------- terrain : planète-cube géante ; on la creuse par le haut ----------
   const HUES = [180, 300, 55, 120, 270, 20, 210];
   const NB = 6, MAXC = 4000, BK = Array.from({ length: NB }, () => new Int16Array(MAXC)), BN = new Int16Array(NB);
   let T = null, respawn = 0.3;

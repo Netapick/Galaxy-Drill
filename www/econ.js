@@ -25,7 +25,7 @@
     pierce: (w, dl) => w.hits + Math.floor(dl / 15),            // pénétration laser/foreuse
     hpAt: (L) => HP_BASE * Math.pow(HP_GROW, L - 1),
     valueAt: (L) => 0.3 * HP_BASE * Math.pow(HP_GROW, L - 1),
-    // forme du secteur L : 'boss' tous les 10, planète sur impair, mur sur pair
+    // forme du secteur L : boss tous les 10, planète sinon
     kind: (L) => (L % 10 === 0 ? 'boss' : 'planet'),
     // planète entière à l'écran : rayon en cubes (la taille d'un cube s'adapte à l'écran)
     radiusAt: (L) => Math.min(45, 16 + Math.floor(L / 2)) + (E.kind(L) === 'boss' ? 4 : 0), // planètes géantes, plus grandes que l'écran
