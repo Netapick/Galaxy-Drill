@@ -1,6 +1,6 @@
 // Équilibrage : acheteur glouton, un seul bouton d'amélioration par arme. Usage : node tools/sim.js [minutes=60]
 const E = require('../www/econ.js'), minutes = +process.argv[2] || 60;
-const st = E.WEAPONS.map((w, i) => ({ u: i === 0, l: 0 })), EFF = 0.65;
+const st = E.WEAPONS.map((w, i) => ({ u: i === 0, l: 0 })), EFF = 0.9;
 const dps = () => E.WEAPONS.reduce((s, w, i) => (st[i].u ? s + E.dmg(w, st[i].l) * E.rate(w, E.rlvl(st[i].l)) * (E.pierce(w, st[i].l)) * EFF : s), 0);
 let money = 0, t = 0, L = 1; const log = [];
 function buy() {

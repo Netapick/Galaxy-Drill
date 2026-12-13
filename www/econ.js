@@ -9,7 +9,7 @@
     { id: 'drill',   name: 'FOREUSE',   color: '#39ff14', unlock: 8e6, dmg: 900, rate: 0.6, cap: 3,  dBase: 3e6,  dG: 1.28, rBase: 1e7,  rG: 1.32, rStep: 0.12, hits: 3 },
   ];
   const DMG_EFF = 1.15;          // multiplicateur de dégâts par niveau
-  const HP_GROW = 1.17;          // PV des cellules par niveau de secteur
+  const HP_GROW = 1.15, HP_BASE = 0.6; // PV d'un cube (les dégâts en trop traversent vers le cube suivant)
   const INC = { base: 150, g: 1.55, step: 0.10 }; // upgrade de revenu global
 
   const E = {
@@ -23,17 +23,16 @@
     incMult: (l) => 1 + INC.step * l,
     shots: (dl) => Math.min(5, 1 + Math.floor(dl / 12)),      // nb de canons Pulse
     pierce: (w, dl) => w.hits + Math.floor(dl / 15),            // pénétration laser/foreuse
-    hpAt: (L) => 3 * Math.pow(HP_GROW, L - 1),
-    valueAt: (L) => 0.3 * 3 * Math.pow(HP_GROW, L - 1),
+    hpAt: (L) => HP_BASE * Math.pow(HP_GROW, L - 1),
+    valueAt: (L) => 0.3 * HP_BASE * Math.pow(HP_GROW, L - 1),
     // forme du secteur L : 'boss' tous les 10, planète sur impair, mur sur pair
-    kind: (L) => (L % 10 === 0 ? 'boss' : L % 2 ? 'planet' : 'wall'),
+    kind: (L) => (L % 10 === 0 ? 'boss' : 'planet'),
     // planète entière à l'écran : rayon en cubes (la taille d'un cube s'adapte à l'écran)
-    radiusAt: (L) => Math.min(14, 7 + Math.floor(L / 8)) + (E.kind(L) === 'boss' ? 2 : 0),
+    radiusAt: (L) => Math.min(45, 16 + Math.floor(L / 2)) + (E.kind(L) === 'boss' ? 4 : 0), // planètes géantes, plus grandes que l'écran
     // objectif d'un secteur = nb de cellules à détruire (le terrain, lui, est bien plus grand)
     // nb de cubes à détruire = TOUS les cubes du secteur (approx. utilisée par la sim ; le jeu compte les vrais)
-    goal: (L) => (E.kind(L) === 'wall' ? Math.round(18 * E.wallRows(L) * 0.94) : Math.round(Math.PI * Math.pow(E.radiusAt(L) + 0.3, 2))),
+    goal: (L) => Math.round(Math.PI * Math.pow(E.radiusAt(L) + 0.3, 2)),
     rlvl: (l) => Math.floor(l / 2),   // un seul bouton d'amélioration : dégâts +1/niv, cadence +1 tous les 2 niv
-    wallRows: (L) => Math.min(10, 4 + Math.floor(L / 10)),
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.Econ = E;
 })(typeof window !== 'undefined' ? window : globalThis);

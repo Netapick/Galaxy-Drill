@@ -65,28 +65,21 @@
 
   // ---------- terrain : planète-cube géante ou mur ; on le creuse par le haut ----------
   const HUES = [180, 300, 55, 120, 270, 20, 210];
-  const NB = 6, MAXC = 2400, BK = Array.from({ length: NB }, () => new Int16Array(MAXC)), BN = new Int16Array(NB);
+  const NB = 6, MAXC = 4000, BK = Array.from({ length: NB }, () => new Int16Array(MAXC)), BN = new Int16Array(NB);
   let T = null, respawn = 0.3;
   function build(L) {
     const kind = E.kind(L), hue = HUES[Math.floor((L - 1) / 2) % HUES.length], boss = kind === 'boss';
-    let cols, rows, cs, R = 0;
-    const ty = Math.max(Math.round(H * 0.24), 118), room = H - ty - 8; // tout le secteur tient à l'écran, sous le HUD
-    if (kind === 'wall') { cols = 18; rows = E.wallRows(L); cs = Math.min(20, Math.floor(room / rows)); cols = Math.floor(W / cs); }
-    else { R = E.radiusAt(L); cols = rows = 2 * R + 1; cs = Math.max(6, Math.floor(Math.min(W - 8, room) / cols)); }
+    const R = E.radiusAt(L), cols = 2 * R + 1, rows = cols, cs = 12; // plus grande que l'écran : la caméra suit le vaisseau
     const n = cols * rows, hp = new Float32Array(n), sh = new Uint8Array(n), top = new Int16Array(cols), hpc = E.hpAt(L) * (boss ? 3 : 1);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      let ok, depth;
-      if (kind === 'wall') { ok = rnd() > 0.06; depth = r * 0.9; }
-      else { const dx = c - R, dy = r - R, d = Math.sqrt(dx * dx + dy * dy); ok = d <= R + 0.3; depth = R + 0.3 - d; }
-      if (!ok) continue;
+      const dx = c - R, dy = r - R; if (dx * dx + dy * dy > (R + 0.3) * (R + 0.3)) continue;
       hp[r * cols + c] = hpc; sh[r * cols + c] = rnd() < 0.3 ? 1 : 0; // légère texture
-      void depth;
     }
     let total = 0; for (let i = 0; i < n; i++) if (hp[i] > 0) total++;
     for (let c = 0; c < cols; c++) { let r = 0; while (r < rows && hp[r * cols + c] <= 0) r++; top[c] = r; }
     const w = cols * cs;
     return { kind, L, hue, cols, rows, cs, hp, sh, top, hpc, goal: total, done: 0, val: E.valueAt(L) * (boss ? 3 : 1), w, h: rows * cs,
-      bx: (W - w) / 2, x: (W - w) / 2, y: H + 10, ty, amp: kind === 'wall' ? 0 : Math.max(0, Math.min(16, (W - w) / 2 - 4)), enter: 0,
+      x: 0, y: 0, enter: 0,
       // 0-1 intact (sombre), 2-5 = dégâts croissants → néon vif
       pal: [`hsl(${hue},60%,8%)`, `hsl(${hue},60%,10.5%)`, `hsl(${hue},85%,20%)`, `hsl(${hue},100%,32%)`, `hsl(${hue},100%,47%)`, `hsl(${hue},100%,68%)`],
       edge: `hsla(${hue},100%,60%,.35)` };
@@ -116,19 +109,22 @@
   function ftext(x, y, t, c) { const o = texts[tn]; tn = (tn + 1) % 6; o.l = 1.2; o.x = x; o.y = y; o.t = t; o.c = c || '#fff'; }
 
   // ---------- dégâts ----------
+  // applique d au cube i ; renvoie les dégâts restants (surplus) une fois le cube détruit
   function hit(i, d) {
-    const hp = T.hp, b = hp[i]; if (b <= 0) return;
-    hp[i] = b - d; if (hp[i] > 0) return;
+    const hp = T.hp, b = hp[i]; if (b <= 0) return d;
+    hp[i] = b - d; if (hp[i] > 0) return 0;
     hp[i] = 0; const c = i % T.cols, r = (i / T.cols) | 0, x = T.x + (c + 0.5) * T.cs, y = T.y + (r + 0.5) * T.cs;
     spark(x, y, T.pal[4], 2, 60, 4.5);
     if (r <= T.top[c]) { let k = r + 1; while (k < T.rows && hp[k * T.cols + c] <= 0) k++; T.top[c] = k; }
     earn(T.val, x, y); spark(x, y, T.pal[5], 2, 80);
+    const left = d - b;
     if (++T.done >= T.goal) clear();
+    return left;
   }
   function clear() {
     const t = T, boss = t.kind === 'boss', bonus = t.val * t.goal * 0.1 * mult();
     S.money += bonus; S.gems += boss ? 3 : 1;
-    ring(W / 2, t.ty, 160, t.pal[5]); shake = boss ? 10 : 5; ftext(W / 2, t.ty - 50, (boss ? 'BOSS VAINCU +' : 'PLANÈTE +') + fmt(bonus) + ' CR', '#ffe600');
+    ring(ship.x, ship.y, 200, t.pal[5]); shake = boss ? 10 : 5; ftext(ship.x, ship.y - 30, (boss ? 'BOSS VAINCU +' : 'PLANÈTE +') + fmt(bonus) + ' CR', '#ffe600');
     T = null; respawn = 0.8; if (S.auto) S.level++; S.maxLevel = Math.max(S.maxLevel, S.level); save();
   }
 
@@ -157,11 +153,10 @@
       } else { // foreuse : traverse n cellules, 1 toutes les 90 ms
         o.ang += dt * 18; o.tm -= dt; if (o.tm > 0) continue;
         const i = cellIdx(o.x + o.dx * 4, o.y + o.dy * 4);
-        if (i >= 0) { hit(i, o.d); spark(o.x, o.y, '#39ff14', 3, 90); o.n--; o.tm = 0.09; if (o.n <= 0) o.a = false; }
+        if (i >= 0) { o.d = hit(i, o.d); spark(o.x, o.y, '#39ff14', 3, 90); o.tm = 0.06; if (o.d <= 0) o.a = false; }
         else { o.x += o.dx * 160 * dt; o.y += o.dy * 160 * dt; }
       }
-      if (o.y > H + 20 || o.x < -20 || o.x > W + 20 || o.y < -20) o.a = false;
-      if (!T) o.a = false;
+      if (!T || o.y > T.y + T.h + 60 || o.x < T.x - 60 || o.x > T.x + T.w + 60 || o.y < T.y - 400) o.a = false;
     }
   }
 
@@ -171,15 +166,24 @@
   const cd = [0, 0, 0, 0]; let beam = null, shake = 0;
   const colOf = (x) => Math.floor((x - T.x) / T.cs);
   function pickAim() {
-    const c0 = T.x > -1e4 ? colOf(ship.x) : 0;
+    const c0 = Math.max(0, Math.min(T.cols - 1, colOf(ship.x)));
     for (let k = 0; k < 12; k++) { const c = Math.max(0, Math.min(T.cols - 1, c0 + ((rnd() * 17) | 0) - 8)); if (T.top[c] < T.rows) { ship.col = c; ship.aimT = 0.8 + rnd() * 1.2; return; } }
-    for (let c = 0; c < T.cols; c++) if (T.top[c] < T.rows) { ship.col = c; return; }
+    for (let k = 1; k < T.cols; k++) for (const c of [c0 - k, c0 + k]) if (c >= 0 && c < T.cols && T.top[c] < T.rows) { ship.col = c; ship.aimT = 1.5; return; }
   }
   // premier cube vivant sur le rayon (pas de 3 px) ; renvoie l'index, la position d'impact dans hx/hy
   let rhx = 0, rhy = 0;
   function rayFirst(x, y, dx, dy) {
-    for (let d = 0; d < 700; d += 3) { const qx = x + dx * d, qy = y + dy * d; if (qy > H + 10 || qx < -10 || qx > W + 10) break; const i = cellIdx(qx, qy); if (i >= 0) { rhx = qx; rhy = qy; return i; } }
+    for (let d = 0; d < 700; d += 3) { const qx = x + dx * d, qy = y + dy * d; if (qy > T.y + T.h || qx < T.x - 10 || qx > T.x + T.w + 10) break; const i = cellIdx(qx, qy); if (i >= 0) { rhx = qx; rhy = qy; return i; } }
     rhx = x + dx * 700; rhy = y + dy * 700; return -1;
+  }
+  function rayBurn(x, y, dx, dy, budget, maxCells) {
+    let last = -1, n = 0, hitAny = false;
+    for (let d = 0; d < 900 && budget > 0 && n < maxCells && T; d += 3) {
+      const qx = x + dx * d, qy = y + dy * d; if (qy > T.y + T.h || qx < T.x - 10 || qx > T.x + T.w + 10) break;
+      const j = cellIdx(qx, qy); if (j >= 0 && j !== last) { last = j; n++; rhx = qx; rhy = qy; hitAny = true; budget = hit(j, budget); }
+    }
+    if (!hitAny) { rhx = x + dx * 600; rhy = y + dy * 600; }
+    return hitAny;
   }
   const wl = (i) => S.w[i].l;
   const wdps = (i) => { const w = E.WEAPONS[i], l = wl(i); return E.dmg(w, l) * E.rate(w, E.rlvl(l)) * (w.id === 'pulse' ? 1 : w.id === 'missile' ? 5 : E.pierce(w, l)); };
@@ -190,12 +194,7 @@
       const w = E.WEAPONS[i]; if (!S.w[i].u) continue;
       const l = wl(i), d = E.dmg(w, l), r = E.rate(w, E.rlvl(l));
       if (w.id === 'laser') {
-        const pierce = E.pierce(w, l); let n = 0, last = -1, ex = 0, ey = 0;
-        for (let k = 0; k < 700 && n < pierce && T; k += 3) {
-          const qx = nx + ca * k, qy = ny + sa * k; if (qy > H + 10) break;
-          const j = cellIdx(qx, qy); if (j >= 0 && j !== last) { last = j; n++; ex = qx; ey = qy; hit(j, d * r * dt); }
-        }
-        if (n) beam = { x: nx, y: ny, ex, ey, l };
+        if (rayBurn(nx, ny, ca, sa, d * r * E.pierce(w, l) * dt, 60)) beam = { x: nx, y: ny, ex: rhx, ey: rhy, l };
         continue;
       }
       cd[i] -= dt;
@@ -204,36 +203,39 @@
         if (w.id === 'pulse') { // traits instantanés, en éventail selon le nombre de canons
           const n = E.shots(l);
           for (let s = 0; s < n && T; s++) {
-            const a = ship.ang + (s - (n - 1) / 2) * 0.07, dx = Math.cos(a), dy = Math.sin(a), j = rayFirst(nx, ny, dx, dy);
-            tracer(nx, ny, rhx, rhy); if (j >= 0) { spark(rhx, rhy, '#4fe8ee', 1, 60, 2); hit(j, d / n * 1.15); }
+            const a = ship.ang + (s - (n - 1) / 2) * 0.07, ok = rayBurn(nx, ny, Math.cos(a), Math.sin(a), d / n * 1.15, 40);
+            tracer(nx, ny, rhx, rhy); if (ok) spark(rhx, rhy, '#4fe8ee', 1, 60, 2);
           }
         } else if (w.id === 'missile') { const a = ship.ang + (rnd() - 0.5) * 0.5; newProj(2, nx, ny, Math.cos(a), Math.sin(a), 80, d, 0); }
-        else newProj(3, nx, ny, ca, sa, 0, d, E.pierce(w, l));
+        else newProj(3, nx, ny, ca, sa, 0, d * E.pierce(w, l), 0);
       }
     }
   }
-  // haut de la zone de vol : sous l'argent au centre, sous les blocs du HUD sur les côtés (gemmes/réglages à gauche, mini-carte à droite)
-  const flyTop = (x) => (x < 84 || x > W - 84 ? 122 : 86);
+  // caméra : suit le vaisseau (il reste vers 40 % de la hauteur, donc jamais sous le HUD)
+  const cam = { x: 0, y: 0 };
+  function updateCam(dt, snap) {
+    let tx = ship.x - W / 2, ty = ship.y - H * 0.4;
+    if (T) { tx = T.w > W ? Math.max(T.x - 30, Math.min(T.x + T.w - W + 30, tx)) : T.x + (T.w - W) / 2; ty = Math.min(ty, T.y + T.h - H + 30); }
+    const k = snap ? 1 : Math.min(1, dt * 4); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+  }
   function updateShip(dt) {
     const live = T && T.enter >= 1;
     if (live) {
       ship.aimT -= dt; if (ship.col < 0 || ship.aimT <= 0 || T.top[ship.col] >= T.rows) pickAim();
       if (ship.col >= 0) { ship.tx = T.x + (ship.col + 0.5) * T.cs; ship.ty = T.y + (T.top[ship.col] + 0.5) * T.cs; }
-    } else { ship.tx = W / 2; ship.ty = H; }
+    } else { ship.tx = ship.x; ship.ty = ship.y + 100; }
     ship.hT -= dt;
     if (ship.hT <= 0) { // nouveau point de vol
       // descend avec la surface : jamais sous le terrain de la colonne survolée
-      ship.hx = Math.max(24, Math.min(W - 24, ship.tx + (rnd() - 0.5) * 200));
-      let bot = H - 30;
-      if (T) { const c = colOf(ship.hx); if (c >= 0 && c < T.cols && T.top[c] < T.rows) bot = T.y + T.top[c] * T.cs - 28; }
-      bot = Math.min(bot, ship.ty - 40); const top = flyTop(ship.hx);
-      ship.hy = top + rnd() * Math.max(10, bot - top); ship.hT = 1.4 + rnd() * 1.8;
+      // point de vol proche de la cible, toujours au-dessus de la surface
+      ship.hx = ship.tx + (rnd() - 0.5) * 220;
+      if (T) ship.hx = Math.max(T.x - 20, Math.min(T.x + T.w + 20, ship.hx));
+      let surf = ship.ty;
+      if (T) { const c = colOf(ship.hx); if (c >= 0 && c < T.cols && T.top[c] < T.rows) surf = Math.min(surf, T.y + T.top[c] * T.cs); }
+      ship.hy = surf - 35 - rnd() * 80; ship.hT = 1.4 + rnd() * 1.8;
     }
     const ax = (ship.hx - ship.x) * 5 - ship.vx * 3, ay = (ship.hy - ship.y) * 5 - ship.vy * 3;
     ship.vx += ax * dt; ship.vy += ay * dt; ship.x += ship.vx * dt; ship.y += ship.vy * dt;
-    // zone de vol : jamais sous le HUD ni hors de l'écran
-    if (ship.x < 16) { ship.x = 16; ship.vx = 0; } else if (ship.x > W - 16) { ship.x = W - 16; ship.vx = 0; }
-    const ft = flyTop(ship.x); if (ship.y < ft) { ship.y = ft; if (ship.vy < 0) ship.vy = 0; } else if (ship.y > H - 16) { ship.y = H - 16; ship.vy = 0; }
     let want = Math.atan2(ship.ty - ship.y, ship.tx - ship.x), da = want - ship.ang;
     da = Math.atan2(Math.sin(da), Math.cos(da)); ship.ang += da * Math.min(1, dt * 7);
     // traînée de réacteur
@@ -252,10 +254,9 @@
   function update(dt) {
     time += dt; if (S.boost > 0) S.boost -= dt; if (shake > 0) shake = Math.max(0, shake - dt * 30);
     for (let i = 0; i < NS; i++) { sy[i] += 6 * dt; if (sy[i] > H) { sy[i] = 0; sx[i] = rnd() * W; } }
-    if (!T) { respawn -= dt; if (respawn <= 0) { T = build(S.level); ship.col = -1; } }
-    else if (T.enter < 1) { T.enter = Math.min(1, T.enter + dt / 0.9); const e = 1 - Math.pow(1 - T.enter, 3); T.y = H + 10 + (T.ty - H - 10) * e; }
-    else T.x = T.bx + Math.sin(time * 0.35) * T.amp;
-    updateShip(dt); fire(dt); updateProj(dt); updateBonus(dt);
+    if (!T) { respawn -= dt; if (respawn <= 0) { T = build(S.level); ship.col = -1; ship.hT = 0; ship.x = T.x + T.w / 2; ship.y = T.y - 70; ship.vx = ship.vy = 0; updateCam(0, true); } }
+    else if (T.enter < 1) T.enter = Math.min(1, T.enter + dt / 0.6);
+    updateShip(dt); updateCam(dt); fire(dt); updateProj(dt); updateBonus(dt);
     for (let i = 0; i < NP; i++) if (pl[i] > 0) { pl[i] -= dt; px[i] += pvx[i] * dt; py[i] += pvy[i] * dt; pvy[i] += 160 * dt; pvx[i] *= 0.98; }
     for (const o of rings) if (o.l > 0) o.l -= dt;
     for (const o of trc) if (o.l > 0) o.l -= dt;
@@ -273,17 +274,19 @@
     ctx.globalAlpha = 0.35 + 0.25 * Math.sin(time * 2); for (let i = 0; i < NS; i += 2) ctx.fillRect(sx[i], sy[i], 1.4, 1.4);
     ctx.globalAlpha = 0.35 + 0.25 * Math.cos(time * 1.7); for (let i = 1; i < NS; i += 2) ctx.fillRect(sx[i], sy[i], 1.1, 1.1);
     ctx.globalAlpha = 1;
+    ctx.setTransform(k0, 0, 0, k0, (shx - cam.x) * k0, (shy - cam.y) * k0);
     if (T) {
       const t = T, cs = t.cs;
-      const r0 = Math.max(0, Math.floor(-t.y / cs)), r1 = Math.min(t.rows - 1, Math.floor((H - t.y) / cs));
-      const c0 = Math.max(0, Math.floor(-t.x / cs)), c1 = Math.min(t.cols - 1, Math.floor((W - t.x) / cs));
+      const r0 = Math.max(0, Math.floor((cam.y - t.y) / cs)), r1 = Math.min(t.rows - 1, Math.floor((cam.y + H - t.y) / cs));
+      const c0 = Math.max(0, Math.floor((cam.x - t.x) / cs)), c1 = Math.min(t.cols - 1, Math.floor((cam.x + W - t.x) / cs));
+      ctx.globalAlpha = t.enter;
       BN.fill(0);
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const i = r * t.cols + c, h = t.hp[i]; if (h <= 0) continue;
         const b = h >= t.hpc ? t.sh[i] : 2 + Math.min(3, ((1 - h / t.hpc) * 4) | 0); BK[b][BN[b]++] = i;
       }
       for (let b = 0; b < NB; b++) {
-        if (!BN[b]) continue; ctx.fillStyle = t.pal[b]; ctx.beginPath();
+        if (!BN[b]) continue; ctx.fillStyle = t.pal[b]; ctx.globalAlpha = t.enter; ctx.beginPath();
         for (let k = 0; k < BN[b]; k++) { const i = BK[b][k]; ctx.rect(t.x + (i % t.cols) * cs, t.y + ((i / t.cols) | 0) * cs, cs + 0.6, cs + 0.6); }
         ctx.fill();
       }
@@ -328,14 +331,15 @@
     ctx.strokeStyle = '#4fe8ee'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-2, 0); ctx.stroke();
     for (let i = 1; i < 4; i++) if (S.w[i].u) { ctx.fillStyle = E.WEAPONS[i].color; ctx.fillRect(-5 + (i - 1) * 3.5 - 4, i % 2 ? -7 : 4, 3, 3); }
     ctx.restore();
+    ctx.font = '700 14px ui-monospace,monospace'; ctx.textAlign = 'center';
+    for (const o of texts) if (o.l > 0) { ctx.globalAlpha = Math.min(1, o.l); ctx.fillStyle = o.c; ctx.fillText(o.t, o.x, o.y); }
+    ctx.globalAlpha = 1;
+    ctx.setTransform(k0, 0, 0, k0, 0, 0);
     // bonus
     if (B.on) {
       ctx.strokeStyle = '#ffe600'; ctx.lineWidth = 2; ctx.strokeRect(B.x - 11, B.y - 11, 22, 22); ctx.fillStyle = '#ffe600'; ctx.font = '700 16px monospace'; ctx.textAlign = 'center'; ctx.fillText('?', B.x, B.y + 6);
       for (let k = 0; k < 5; k++) { const a = time * 2 + k * 1.26, sxp = B.x + Math.cos(a) * 24, syp = B.y + Math.sin(a * 1.3) * 22; ctx.fillRect(sxp - 1, syp - 3, 2, 6); ctx.fillRect(sxp - 3, syp - 1, 6, 2); }
     }
-    ctx.font = '700 14px ui-monospace,monospace'; ctx.textAlign = 'center';
-    for (const o of texts) if (o.l > 0) { ctx.globalAlpha = Math.min(1, o.l); ctx.fillStyle = o.c; ctx.fillText(o.t, o.x, o.y); }
-    ctx.globalAlpha = 1;
   }
 
   // ---------- UI ----------
@@ -375,7 +379,7 @@
     const bt = $('boost'); bt.innerHTML = S.boost > 0 ? 'Boost ×2<br>' + Math.ceil(S.boost / 60) + ' min' : 'Boost ×2<br>+5 min'; bt.classList.toggle('on', S.boost > 0);
     $('auto').classList.toggle('on', S.auto); tx($('auto'), S.auto ? 'AUTO' : 'FARM'); tx($('buy'), '×' + S.buy);
   }
-  const KIND = { planet: 'Planète', wall: 'Mur', boss: 'Boss' };
+  const KIND = { planet: 'Planète', boss: 'Boss' };
 
   // modales
   const modal = $('modal'), mb = $('mb');
