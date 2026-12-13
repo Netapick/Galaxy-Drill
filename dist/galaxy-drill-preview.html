@@ -109,7 +109,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
 // Galaxy Drill — idle mining shooter néon. Canvas 2D, zéro dépendance, objets poolés (pas d'allocation dans la boucle).
 (function () {
   'use strict';
-  const E = Econ, W = 360, SAVE_KEY = 'galaxydrill.v2', $ = (id) => document.getElementById(id);
+  const E = Econ, W = 360, SAVE_KEY = 'galaxydrill.v3', $ = (id) => document.getElementById(id);
   const cv = $('c'), ctx = cv.getContext('2d', { alpha: false });
   let H = 520, scale = 1, dpr = 1, time = 0;
 
@@ -129,6 +129,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
   const mult = () => (1 + 0.25 * S.pp) * (S.boost > 0 ? 2 : 1);
   function load() {
     try {
+      ['galaxydrill.v1', 'galaxydrill.v2'].forEach((k) => localStorage.removeItem(k)); // progression remise à zéro (v3)
       const o = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!o) return;
       Object.assign(S, o, { buy: 1 });
       E.WEAPONS.forEach((_, i) => { S.w[i] = Object.assign({ u: i === 0, l: 0 }, o.w && o.w[i]); });
@@ -173,25 +174,25 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
 
   // ---------- terrain : planète-cube géante ; on la creuse par le haut ----------
   const HUES = [180, 300, 55, 120, 270, 20, 210];
-  const NB = 6, MAXC = 4000, BK = Array.from({ length: NB }, () => new Int16Array(MAXC)), BN = new Int16Array(NB);
+  const NB = 7, MAXC = 4000, BK = Array.from({ length: NB }, () => new Int16Array(MAXC)), BN = new Int16Array(NB);
   let T = null, respawn = 0.3;
   function build(L) {
     const kind = E.kind(L), hue = HUES[Math.floor((L - 1) / 2) % HUES.length], boss = kind === 'boss';
-    const R = E.radiusAt(L), cols = 2 * R + 1, rows = cols, cs = 12; // plus grande que l'écran : la caméra suit le vaisseau
+    const R = E.radiusAt(L), cols = 2 * R + 1, rows = cols, cs = 16; // plus grande que l'écran : la caméra suit le vaisseau
     const n = cols * rows, hp = new Float32Array(n), sh = new Uint8Array(n), top = new Int16Array(cols), hpc = E.hpAt(L) * (boss ? 3 : 1);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const dx = c - R, dy = r - R; if (dx * dx + dy * dy > (R + 0.3) * (R + 0.3)) continue;
-      hp[r * cols + c] = hpc; sh[r * cols + c] = rnd() < 0.3 ? 1 : 0; // légère texture
+      hp[r * cols + c] = hpc; sh[r * cols + c] = (rnd() * 2.6) | 0; // texture : 3 teintes sombres
     }
     let total = 0; for (let i = 0; i < n; i++) if (hp[i] > 0) total++;
     for (let c = 0; c < cols; c++) { let r = 0; while (r < rows && hp[r * cols + c] <= 0) r++; top[c] = r; }
     const w = cols * cs, map = document.createElement('canvas'); map.width = cols; map.height = rows;
     const mx = map.getContext('2d'); mx.fillStyle = `hsl(${hue},90%,42%)`;
     for (let i = 0; i < n; i++) if (hp[i] > 0) mx.fillRect(i % cols, (i / cols) | 0, 1, 1);
-    return { map, mx, kind, L, hue, cols, rows, cs, hp, sh, top, hpc, goal: total, done: 0, val: E.valueAt(L) * (boss ? 3 : 1), w, h: rows * cs,
+    return { map, mx, vis: new Uint32Array(n), kind, L, hue, cols, rows, cs, hp, sh, top, hpc, goal: total, done: 0, val: E.valueAt(L) * (boss ? 3 : 1), w, h: rows * cs,
       x: 0, y: 0, enter: 0,
       // 0-1 intact (sombre), 2-5 = dégâts croissants → néon vif
-      pal: [`hsl(${hue},60%,8%)`, `hsl(${hue},60%,10.5%)`, `hsl(${hue},85%,20%)`, `hsl(${hue},100%,32%)`, `hsl(${hue},100%,47%)`, `hsl(${hue},100%,68%)`],
+      pal: [`hsl(${hue},55%,7%)`, `hsl(${hue},60%,9.5%)`, `hsl(${hue},65%,12.5%)`, `hsl(${hue},85%,20%)`, `hsl(${hue},100%,32%)`, `hsl(${hue},100%,47%)`, `hsl(${hue},100%,68%)`],
       edge: `hsla(${hue},100%,60%,.35)` };
   }
   function cellIdx(x, y) {
@@ -225,9 +226,9 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
     hp[i] = b - d; if (hp[i] > 0) return 0;
     hp[i] = 0; const c = i % T.cols, r = (i / T.cols) | 0, x = T.x + (c + 0.5) * T.cs, y = T.y + (r + 0.5) * T.cs;
     T.mx.clearRect(c, r, 1, 1); // mini-carte
-    spark(x, y, T.pal[4], 2, 60, 4.5);
+    spark(x, y, T.pal[5], 2, 60, 4.5);
     if (r <= T.top[c]) { let k = r + 1; while (k < T.rows && hp[k * T.cols + c] <= 0) k++; T.top[c] = k; }
-    earn(T.val, x, y); spark(x, y, T.pal[5], 2, 80);
+    earn(T.val, x, y); spark(x, y, T.pal[6], 2, 80);
     const left = d - b;
     if (++T.done >= T.goal) clear();
     return left;
@@ -235,7 +236,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
   function clear() {
     const t = T, boss = t.kind === 'boss', bonus = t.val * t.goal * 0.1 * mult();
     S.money += bonus; S.gems += boss ? 3 : 1;
-    ring(ship.x, ship.y, 200, t.pal[5]); shake = boss ? 10 : 5; ftext(ship.x, ship.y - 30, (boss ? 'BOSS VAINCU +' : 'PLANÈTE +') + fmt(bonus) + ' CR', '#ffe600');
+    ring(ship.x, ship.y, 200, t.pal[6]); shake = boss ? 10 : 5; ftext(ship.x, ship.y - 30, (boss ? 'BOSS VAINCU +' : 'PLANÈTE +') + fmt(bonus) + ' CR', '#ffe600');
     T = null; respawn = 0.8; if (S.auto) S.level++; S.maxLevel = Math.max(S.maxLevel, S.level); save();
   }
 
@@ -259,7 +260,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
       const o = P[k]; if (!o.a) continue;
       if (o.t === 2) { // missile
         o.sp = Math.min(420, o.sp + 700 * dt); const steps = Math.max(1, Math.ceil(o.sp * dt / 5)), sdt = o.sp * dt / steps;
-        for (let s = 0; s < steps && o.a; s++) { o.x += o.dx * sdt; o.y += o.dy * sdt; if (cellIdx(o.x, o.y) >= 0) { explode(o.x, o.y, o.d, 40); o.a = false; } }
+        for (let s = 0; s < steps && o.a; s++) { o.x += o.dx * sdt; o.y += o.dy * sdt; if (cellIdx(o.x, o.y) >= 0) { explode(o.x, o.y, o.d, T.cs * 3.3); o.a = false; } }
         if (rnd() < 0.6) spark(o.x - o.dx * 7, o.y - o.dy * 7, '#ff9d00', 1, 25, 2.5, 0);
       } else { // foreuse : traverse n cellules, 1 toutes les 90 ms
         o.ang += dt * 18; o.tm -= dt; if (o.tm > 0) continue;
@@ -273,13 +274,26 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
 
   // ---------- vaisseau dynamique + tir auto ----------
   // Le vaisseau vole librement au-dessus du terrain (ressort amorti vers un point de vol qui change), pivote vers sa cible et tire en biais.
-  const ship = { x: W / 2, y: 100, vx: 0, vy: 0, ang: Math.PI / 2, hx: W / 2, hy: 100, hT: 0, col: -1, aimT: 0, tx: W / 2, ty: 300 };
+  const ship = { x: W / 2, y: 100, vx: 0, vy: 0, ang: Math.PI / 2, hx: W / 2, hy: 100, hT: 0, ti: -1, aimT: 0, tx: W / 2, ty: 300 };
   const cd = [0, 0, 0, 0]; let beam = null, shake = 0;
   const colOf = (x) => Math.floor((x - T.x) / T.cs);
+  // cube vivant touchant le vide (ou le bord) : c'est là que le vaisseau peut tirer
+  function exposed(i) {
+    const C = T.cols, c = i % C, r = (i / C) | 0, hp = T.hp;
+    return r === 0 || c === 0 || c === C - 1 || r === T.rows - 1 || hp[i - C] <= 0 || hp[i + C] <= 0 || hp[i - 1] <= 0 || hp[i + 1] <= 0;
+  }
+  // vise le bloc exposé le plus proche du vaisseau (échantillonnage autour de lui), sinon la surface la plus proche
   function pickAim() {
-    const c0 = Math.max(0, Math.min(T.cols - 1, colOf(ship.x)));
-    for (let k = 0; k < 12; k++) { const c = Math.max(0, Math.min(T.cols - 1, c0 + ((rnd() * 17) | 0) - 8)); if (T.top[c] < T.rows) { ship.col = c; ship.aimT = 0.8 + rnd() * 1.2; return; } }
-    for (let k = 1; k < T.cols; k++) for (const c of [c0 - k, c0 + k]) if (c >= 0 && c < T.cols && T.top[c] < T.rows) { ship.col = c; ship.aimT = 1.5; return; }
+    const C = T.cols, c0 = colOf(ship.x), r0 = Math.floor((ship.y - T.y) / T.cs); let best = -1, bd = 1e9;
+    for (let k = 0; k < 60; k++) {
+      const c = c0 + ((rnd() * 21) | 0) - 10, r = r0 + ((rnd() * 21) | 0) - 10;
+      if (c < 0 || r < 0 || c >= C || r >= T.rows) continue;
+      const i = r * C + c; if (T.hp[i] <= 0 || !exposed(i)) continue;
+      const d = (c - c0) * (c - c0) + (r - r0) * (r - r0); if (d < bd) { bd = d; best = i; }
+    }
+    if (best < 0) { const cc = Math.max(0, Math.min(C - 1, c0)); for (let k = 0; k < C && best < 0; k++) for (const c of [cc - k, cc + k]) if (c >= 0 && c < C && T.top[c] < T.rows) { best = T.top[c] * C + c; break; } }
+    if (best !== ship.ti) ship.hT = 0;
+    ship.ti = best; ship.aimT = 0.8 + rnd() * 1.2;
   }
   // premier cube vivant sur le rayon (pas de 3 px) ; renvoie l'index, la position d'impact dans hx/hy
   let rhx = 0, rhy = 0;
@@ -287,14 +301,26 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
     for (let d = 0; d < 700; d += 3) { const qx = x + dx * d, qy = y + dy * d; if (qy > T.y + T.h || qx < T.x - 10 || qx > T.x + T.w + 10) break; const i = cellIdx(qx, qy); if (i >= 0) { rhx = qx; rhy = qy; return i; } }
     rhx = x + dx * 700; rhy = y + dy * 700; return -1;
   }
-  function rayBurn(x, y, dx, dy, budget, maxCells) {
-    let last = -1, n = 0, hitAny = false;
-    for (let d = 0; d < 900 && budget > 0 && n < maxCells && T; d += 3) {
-      const qx = x + dx * d, qy = y + dy * d; if (qy > T.y + T.h || qx < T.x - 10 || qx > T.x + T.w + 10) break;
-      const j = cellIdx(qx, qy); if (j >= 0 && j !== last) { last = j; n++; rhx = qx; rhy = qy; hitAny = true; budget = hit(j, budget); }
+  // cratère : le surplus de dégâts se propage aux cubes voisins de l'impact (parcours en largeur), pas en tunnel
+  const Q = new Int32Array(512); let stamp = 1;
+  function burnAt(i, budget, maxCells) {
+    if (++stamp > 4e9) { T.vis.fill(0); stamp = 1; }
+    const C = T.cols, R = T.rows, vis = T.vis; let qh = 0, qt = 0, n = 0;
+    Q[qt++] = i; vis[i] = stamp;
+    while (qh < qt && budget > 0 && n < maxCells && T) {
+      const j = Q[qh++]; n++; budget = hit(j, budget); if (budget <= 0 || !T) break;
+      const c = j % C, r = (j / C) | 0;
+      for (let k = 0; k < 4; k++) {
+        const nc = c + (k === 0 ? 1 : k === 1 ? -1 : 0), nr = r + (k === 2 ? 1 : k === 3 ? -1 : 0);
+        if (nc < 0 || nr < 0 || nc >= C || nr >= R) continue;
+        const m = nr * C + nc; if (vis[m] === stamp || T.hp[m] <= 0 || qt >= Q.length) continue;
+        vis[m] = stamp; Q[qt++] = m;
+      }
     }
-    if (!hitAny) { rhx = x + dx * 600; rhy = y + dy * 600; }
-    return hitAny;
+  }
+  function rayBurn(x, y, dx, dy, budget, maxCells) {
+    const j = rayFirst(x, y, dx, dy); if (j < 0) return false;
+    burnAt(j, budget, maxCells); return true;
   }
   const wl = (i) => S.w[i].l;
   const wdps = (i) => { const w = E.WEAPONS[i], l = wl(i); return E.dmg(w, l) * E.rate(w, E.rlvl(l)) * (w.id === 'pulse' ? 1 : w.id === 'missile' ? 5 : E.pierce(w, l)); };
@@ -332,18 +358,22 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
   function updateShip(dt) {
     const live = T && T.enter >= 1;
     if (live) {
-      ship.aimT -= dt; if (ship.col < 0 || ship.aimT <= 0 || T.top[ship.col] >= T.rows) pickAim();
-      if (ship.col >= 0) { ship.tx = T.x + (ship.col + 0.5) * T.cs; ship.ty = T.y + (T.top[ship.col] + 0.5) * T.cs; }
+      ship.aimT -= dt; if (ship.ti < 0 || ship.aimT <= 0 || T.hp[ship.ti] <= 0) pickAim();
+      if (ship.ti >= 0) { ship.tx = T.x + (ship.ti % T.cols + 0.5) * T.cs; ship.ty = T.y + (((ship.ti / T.cols) | 0) + 0.5) * T.cs; }
     } else { ship.tx = ship.x; ship.ty = ship.y + 100; }
     ship.hT -= dt;
-    if (ship.hT <= 0) { // nouveau point de vol
-      // descend avec la surface : jamais sous le terrain de la colonne survolée
-      // point de vol proche de la cible, toujours au-dessus de la surface
-      ship.hx = ship.tx + (rnd() - 0.5) * 220;
-      if (T) ship.hx = Math.max(T.x - 20, Math.min(T.x + T.w + 20, ship.hx));
-      let surf = ship.ty;
-      if (T) { const c = colOf(ship.hx); if (c >= 0 && c < T.cols && T.top[c] < T.rows) surf = Math.min(surf, T.y + T.top[c] * T.cs); }
-      ship.hy = surf - 35 - rnd() * 80; ship.hT = 1.4 + rnd() * 1.8;
+    if (ship.hT <= 0) { // nouveau point de vol : dans le vide, du côté ouvert du bloc visé (entre dans les galeries)
+      ship.hT = 1.4 + rnd() * 1.8; ship.hx = ship.tx; ship.hy = ship.ty - 90;
+      if (T && ship.ti >= 0) {
+        const C = T.cols, i = ship.ti, c = i % C, r = (i / C) | 0, D = [[0, -1], [-1, 0], [1, 0], [0, 1]], o = (rnd() * 4) | 0;
+        for (let k = 0; k < 4; k++) {
+          const [dx, dy] = D[(k + o) % 4], nc = c + dx, nr = r + dy;
+          if (nc >= 0 && nr >= 0 && nc < C && nr < T.rows && T.hp[nr * C + nc] > 0) continue;
+          let dist = T.cs * (2.5 + rnd() * 3); const j = (rnd() - 0.5) * T.cs * 3;
+          for (; dist > T.cs; dist -= T.cs * 0.5) { const hx = ship.tx + dx * dist - dy * j, hy = ship.ty + dy * dist + dx * j; if (cellIdx(hx, hy) < 0) { ship.hx = hx; ship.hy = hy; break; } }
+          break;
+        }
+      }
     }
     const ax = (ship.hx - ship.x) * 5 - ship.vx * 3, ay = (ship.hy - ship.y) * 5 - ship.vy * 3;
     ship.vx += ax * dt; ship.vy += ay * dt; ship.x += ship.vx * dt; ship.y += ship.vy * dt;
@@ -365,7 +395,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
   function update(dt) {
     time += dt; if (S.boost > 0) S.boost -= dt; if (shake > 0) shake = Math.max(0, shake - dt * 30);
     for (let i = 0; i < NS; i++) { sy[i] += 6 * dt; if (sy[i] > H) { sy[i] = 0; sx[i] = rnd() * W; } }
-    if (!T) { respawn -= dt; if (respawn <= 0) { T = build(S.level); ship.col = -1; ship.hT = 0; ship.x = T.x + T.w / 2; ship.y = T.y - 70; ship.vx = ship.vy = 0; updateCam(0, true); } }
+    if (!T) { respawn -= dt; if (respawn <= 0) { T = build(S.level); ship.ti = -1; ship.hT = 0; ship.x = T.x + T.w / 2; ship.y = T.y - 70; ship.vx = ship.vy = 0; updateCam(0, true); } }
     else if (T.enter < 1) T.enter = Math.min(1, T.enter + dt / 0.6);
     updateShip(dt); updateCam(dt); fire(dt); updateProj(dt); updateBonus(dt);
     for (let i = 0; i < NP; i++) if (pl[i] > 0) { pl[i] -= dt; px[i] += pvx[i] * dt; py[i] += pvy[i] * dt; pvy[i] += 160 * dt; pvx[i] *= 0.98; }
@@ -394,7 +424,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
       BN.fill(0);
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const i = r * t.cols + c, h = t.hp[i]; if (h <= 0) continue;
-        const b = h >= t.hpc ? t.sh[i] : 2 + Math.min(3, ((1 - h / t.hpc) * 4) | 0); BK[b][BN[b]++] = i;
+        const b = h >= t.hpc ? t.sh[i] : 3 + Math.min(3, ((1 - h / t.hpc) * 4) | 0); BK[b][BN[b]++] = i;
       }
       for (let b = 0; b < NB; b++) {
         if (!BN[b]) continue; ctx.fillStyle = t.pal[b]; ctx.globalAlpha = t.enter; ctx.beginPath();
@@ -403,12 +433,19 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
       }
       // contour de surface (escalier blanc + halo néon)
       ctx.beginPath();
-      let on = false;
-      for (let c = c0; c <= c1; c++) { if (t.top[c] >= t.rows) { on = false; continue; } const y = t.y + t.top[c] * cs, x = t.x + c * cs; if (on) ctx.lineTo(x, y); else ctx.moveTo(x, y); ctx.lineTo(x + cs, y); on = true; }
-      ctx.lineJoin = 'miter'; ctx.strokeStyle = t.edge; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2; ctx.stroke();
+      const hp = t.hp, C = t.cols;
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        const i = r * C + c; if (hp[i] <= 0) continue;
+        const x = t.x + c * cs, y = t.y + r * cs;
+        if (r === 0 || hp[i - C] <= 0) { ctx.moveTo(x, y); ctx.lineTo(x + cs, y); }
+        if (r === t.rows - 1 || hp[i + C] <= 0) { ctx.moveTo(x, y + cs); ctx.lineTo(x + cs, y + cs); }
+        if (c === 0 || hp[i - 1] <= 0) { ctx.moveTo(x, y); ctx.lineTo(x, y + cs); }
+        if (c === C - 1 || hp[i + 1] <= 0) { ctx.moveTo(x + cs, y); ctx.lineTo(x + cs, y + cs); }
+      }
+      ctx.lineCap = 'square'; ctx.lineJoin = 'miter'; ctx.strokeStyle = t.edge; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineCap = 'butt';
       // lueur sur les cubes les plus abîmés
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; const gl = glow(t.pal[5], 32);
-      for (let k = 0; k < BN[5] && k < 60; k++) { const i = BK[5][k]; ctx.drawImage(gl, t.x + (i % t.cols) * cs - cs * 0.5, t.y + ((i / t.cols) | 0) * cs - cs * 0.5, cs * 2, cs * 2); }
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; const gl = glow(t.pal[6], 32);
+      for (let k = 0; k < BN[6] && k < 60; k++) { const i = BK[6][k]; ctx.drawImage(gl, t.x + (i % t.cols) * cs - cs * 0.5, t.y + ((i / t.cols) | 0) * cs - cs * 0.5, cs * 2, cs * 2); }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
     ctx.globalCompositeOperation = 'lighter';

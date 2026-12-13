@@ -2,12 +2,14 @@
 
 ## Design (GDD court)
 - **Boucle** : armes auto-tirent → cellules détruites = CR → acheter des niveaux d'arme → planètes plus dures → prestige.
-- **Terrain** : planète-cube géante uniquement (surface blanche en escalier, caméra qui suit le vaisseau). Objectif = détruire TOUS ses cubes (rayon 16→45 cubes, `Econ.radiusAt`). Les tirs perforent : le surplus traverse vers le cube suivant. PV/valeur par cube ×1,15/planète. Tous les 10 : boss (PV ×3). AUTO = planète suivante, FARM = reste.
+- **Terrain** : planète-cube géante uniquement (surface blanche en escalier, caméra qui suit le vaisseau). Objectif = détruire TOUS ses cubes (rayon 16→45 cubes, `Econ.radiusAt`). Le surplus de dégâts creuse un cratère autour de l'impact. PV/valeur par cube ×1,15/planète. Tous les 10 : boss (PV ×3). AUTO = planète suivante, FARM = reste.
 - **Armes** (déblocage 0 / 4K / 200K / 8M CR) : Impulsion (traits instantanés, canons multiples), Laser (faisceau continu, perce N cellules), Missile (zone), Foreuse (traverse N cellules).
 - **Revenus** : multiplicateur = (1 + 0,25 × points de prestige) × boost ×2 ; hors-ligne = 50 % du revenu/s, max 2 h. Bonus « ? » volant (tap = ~1 min de revenus). Pas de tir manuel : le joueur ne tape jamais pour détruire.
 - **Gemmes** ◆ : +1 par planète, +3 par boss (dépense à venir : compétences).
 
-## Fait (aperçu v0.4)
+## Fait (aperçu v0.5)
+v0.5 : cubes 16 px, contour sur tous les bords, creusage par cratères, vaisseau qui entre dans les cavernes, mini-carte de la planète réelle, progression remise à zéro.
+
 v0.4 : murs supprimés, planètes géantes avec caméra, dégâts perforants, rééquilibrage (planète 45 ≈ 13 min, 65 ≈ 37 min).
 
 v0.3 : cubes sombres qui s'illuminent en dégradé selon les dégâts, vaisseau libre et orienté, tirs en biais, traînée de réacteur, nébuleuses, scintillement, secousse sur planète/boss, tap de destruction supprimé.
