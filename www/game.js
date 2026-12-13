@@ -45,11 +45,15 @@
   function buildBg() {
     bg = document.createElement('canvas'); bg.width = Math.ceil(W * scale * dpr); bg.height = Math.ceil(H * scale * dpr);
     const g = bg.getContext('2d'); g.scale(scale * dpr, scale * dpr);
-    g.fillStyle = '#121212'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#0e0e12'; g.fillRect(0, 0, W, H);
+    [[W * 0.2, H * 0.18, 180, 'rgba(255,43,214,0.07)'], [W * 0.85, H * 0.35, 220, 'rgba(0,246,255,0.06)'], [W * 0.5, H * 0.05, 160, 'rgba(120,80,255,0.06)']].forEach(([x, y, r, c]) => {
+      const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    });
     g.strokeStyle = 'rgba(79,232,238,0.06)'; g.lineWidth = 1; g.beginPath();
     for (let x = 0; x <= W; x += 40) { g.moveTo(x + .5, 0); g.lineTo(x + .5, H); }
     for (let y = 0; y <= H; y += 40) { g.moveTo(0, y + .5); g.lineTo(W, y + .5); }
     g.stroke();
+    const v = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.8); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
   }
   const NS = 40, sx = new Float32Array(NS), sy = new Float32Array(NS);
   for (let i = 0; i < NS; i++) { sx[i] = rnd() * W; sy[i] = rnd() * 600; }
@@ -61,7 +65,7 @@
 
   // ---------- terrain : planète-cube géante ou mur ; on le creuse par le haut ----------
   const HUES = [180, 300, 55, 120, 270, 20, 210];
-  const MAXC = 2400, BK = Array.from({ length: 4 }, () => new Int16Array(MAXC)), BN = new Int16Array(4);
+  const NB = 6, MAXC = 2400, BK = Array.from({ length: NB }, () => new Int16Array(MAXC)), BN = new Int16Array(NB);
   let T = null, respawn = 0.3;
   function build(L) {
     const kind = E.kind(L), hue = HUES[Math.floor((L - 1) / 2) % HUES.length], boss = kind === 'boss';
@@ -74,15 +78,16 @@
       if (kind === 'wall') { ok = rnd() > 0.06; depth = r * 0.9; }
       else { const dx = c - R, dy = r - R, d = Math.sqrt(dx * dx + dy * dy); ok = d <= R + 0.3; depth = R + 0.3 - d; }
       if (!ok) continue;
-      let s = depth < 1.5 ? 3 : depth < 4 ? 2 : depth < 8 ? 1 : 0;
-      if (rnd() < 0.22) s = Math.max(0, Math.min(3, s + (rnd() < 0.5 ? -1 : 1)));
-      hp[r * cols + c] = hpc; sh[r * cols + c] = s;
+      hp[r * cols + c] = hpc; sh[r * cols + c] = rnd() < 0.3 ? 1 : 0; // légère texture
+      void depth;
     }
     for (let c = 0; c < cols; c++) { let r = 0; while (r < rows && hp[r * cols + c] <= 0) r++; top[c] = r; }
-    const w = cols * cs, L4 = [7, 12, 22, 40];
+    const w = cols * cs;
     return { kind, L, hue, cols, rows, cs, hp, sh, top, hpc, goal: E.goal(L), done: 0, val: E.valueAt(L) * (boss ? 3 : 1), w, h: rows * cs,
       bx: (W - w) / 2, x: (W - w) / 2, y: H + 10, ty: Math.round(H * 0.46), amp: kind === 'wall' ? 0 : 16, enter: 0,
-      pal: L4.map((l, i) => `hsl(${hue},${i === 3 ? 100 : 80}%,${l}%)`), edge: `hsla(${hue},100%,60%,.35)` };
+      // 0-1 intact (sombre), 2-5 = dégâts croissants → néon vif
+      pal: [`hsl(${hue},60%,8%)`, `hsl(${hue},60%,10.5%)`, `hsl(${hue},85%,20%)`, `hsl(${hue},100%,32%)`, `hsl(${hue},100%,47%)`, `hsl(${hue},100%,68%)`],
+      edge: `hsla(${hue},100%,60%,.35)` };
   }
   function cellIdx(x, y) {
     if (!T) return -1;
@@ -96,15 +101,15 @@
   function earn(v, x, y) { const a = v * mult(); S.money += a; incAcc += a; pop += a; popX = x; popY = y; }
 
   // ---------- particules / anneaux / traits / textes (pools) ----------
-  const NP = 200, px = new Float32Array(NP), py = new Float32Array(NP), pvx = new Float32Array(NP), pvy = new Float32Array(NP), pl = new Float32Array(NP), pml = new Float32Array(NP), pc = new Array(NP).fill('#fff'); let pn = 0;
-  function spark(x, y, color, n, sp) {
+  const NP = 200, px = new Float32Array(NP), py = new Float32Array(NP), pvx = new Float32Array(NP), pvy = new Float32Array(NP), pl = new Float32Array(NP), pml = new Float32Array(NP), psz = new Float32Array(NP), pc = new Array(NP).fill('#fff'); let pn = 0;
+  function spark(x, y, color, n, sp, size, grav) {
     if (!S.fx) return;
-    for (let k = 0; k < n; k++) { const i = pn, a = rnd() * 6.283, v = (0.3 + rnd()) * (sp || 90); pn = (pn + 1) % NP; px[i] = x; py[i] = y; pvx[i] = Math.cos(a) * v; pvy[i] = Math.sin(a) * v - 30; pml[i] = pl[i] = 0.25 + rnd() * 0.3; pc[i] = color; }
+    for (let k = 0; k < n; k++) { const i = pn, a = rnd() * 6.283, v = (0.3 + rnd()) * (sp || 90); pn = (pn + 1) % NP; px[i] = x; py[i] = y; pvx[i] = Math.cos(a) * v; pvy[i] = Math.sin(a) * v - (grav === 0 ? 0 : 30); pml[i] = pl[i] = 0.25 + rnd() * 0.3; psz[i] = size || 3; pc[i] = color; }
   }
   const rings = Array.from({ length: 8 }, () => ({ l: 0, x: 0, y: 0, r: 0, c: '#fff' })); let rn = 0;
   function ring(x, y, r, c) { const o = rings[rn]; rn = (rn + 1) % 8; o.l = 0.35; o.x = x; o.y = y; o.r = r; o.c = c; }
-  const trc = Array.from({ length: 24 }, () => ({ l: 0, x: 0, y1: 0, y2: 0 })); let tcn = 0;
-  function tracer(x, y1, y2) { const o = trc[tcn]; tcn = (tcn + 1) % 24; o.l = 0.09; o.x = x; o.y1 = y1; o.y2 = y2; }
+  const trc = Array.from({ length: 24 }, () => ({ l: 0, x1: 0, y1: 0, x2: 0, y2: 0 })); let tcn = 0;
+  function tracer(x1, y1, x2, y2) { const o = trc[tcn]; tcn = (tcn + 1) % 24; o.l = 0.09; o.x1 = x1; o.y1 = y1; o.x2 = x2; o.y2 = y2; }
   const texts = Array.from({ length: 6 }, () => ({ l: 0, x: 0, y: 0, t: '', c: '#fff' })); let tn = 0;
   function ftext(x, y, t, c) { const o = texts[tn]; tn = (tn + 1) % 6; o.l = 1.2; o.x = x; o.y = y; o.t = t; o.c = c || '#fff'; }
 
@@ -113,21 +118,22 @@
     const hp = T.hp, b = hp[i]; if (b <= 0) return;
     hp[i] = b - d; if (hp[i] > 0) return;
     hp[i] = 0; const c = i % T.cols, r = (i / T.cols) | 0, x = T.x + (c + 0.5) * T.cs, y = T.y + (r + 0.5) * T.cs;
+    spark(x, y, T.pal[4], 2, 60, 4.5);
     if (r <= T.top[c]) { let k = r + 1; while (k < T.rows && hp[k * T.cols + c] <= 0) k++; T.top[c] = k; }
-    earn(T.val, x, y); spark(x, y, T.pal[3], 2, 70);
+    earn(T.val, x, y); spark(x, y, T.pal[5], 2, 80);
     if (++T.done >= T.goal) clear();
   }
   function clear() {
     const t = T, boss = t.kind === 'boss', bonus = t.val * t.goal * 0.1 * mult();
     S.money += bonus; S.gems += boss ? 3 : 1;
-    ring(W / 2, t.ty, 160, t.pal[3]); ftext(W / 2, t.ty - 50, (boss ? 'BOSS VAINCU +' : 'PLANÈTE +') + fmt(bonus) + ' CR', '#ffe600');
+    ring(W / 2, t.ty, 160, t.pal[5]); shake = boss ? 10 : 5; ftext(W / 2, t.ty - 50, (boss ? 'BOSS VAINCU +' : 'PLANÈTE +') + fmt(bonus) + ' CR', '#ffe600');
     T = null; respawn = 0.8; if (S.auto) S.level++; S.maxLevel = Math.max(S.maxLevel, S.level); save();
   }
 
   // ---------- projectiles (missile, foreuse) ----------
-  const PN = 64, P = Array.from({ length: PN }, () => ({ a: false, t: 0, x: 0, y: 0, vy: 0, d: 0, n: 0, tm: 0, ang: 0 })); let pp = 0;
-  function newProj(t, x, y, vy, d, n) {
-    for (let k = 0; k < PN; k++) { const o = P[(pp + k) % PN]; if (!o.a) { pp = (pp + k + 1) % PN; Object.assign(o, { a: true, t, x, y, vy, d, n, tm: 0, ang: 0 }); return; } }
+  const PN = 64, P = Array.from({ length: PN }, () => ({ a: false, t: 0, x: 0, y: 0, dx: 0, dy: 1, sp: 0, d: 0, n: 0, tm: 0, ang: 0 })); let pp = 0;
+  function newProj(t, x, y, dx, dy, sp, d, n) {
+    for (let k = 0; k < PN; k++) { const o = P[(pp + k) % PN]; if (!o.a) { pp = (pp + k + 1) % PN; o.a = true; o.t = t; o.x = x; o.y = y; o.dx = dx; o.dy = dy; o.sp = sp; o.d = d; o.n = n; o.tm = 0; o.ang = 0; return; } }
   }
   function explode(x, y, d, R) {
     ring(x, y, R, '#ffe600'); spark(x, y, '#ffe600', 8, 140);
@@ -143,63 +149,85 @@
     for (let k = 0; k < PN; k++) {
       const o = P[k]; if (!o.a) continue;
       if (o.t === 2) { // missile
-        o.vy = Math.min(420, o.vy + 700 * dt); const steps = Math.max(1, Math.ceil(o.vy * dt / 5)), sdt = dt / steps;
-        for (let s = 0; s < steps && o.a; s++) { o.y += o.vy * sdt; if (cellIdx(o.x, o.y) >= 0) { explode(o.x, o.y, o.d, 40); o.a = false; } }
-        if (o.y > H + 20) o.a = false; else if (rnd() < 0.5) spark(o.x, o.y - 6, '#ff9d00', 1, 30);
+        o.sp = Math.min(420, o.sp + 700 * dt); const steps = Math.max(1, Math.ceil(o.sp * dt / 5)), sdt = o.sp * dt / steps;
+        for (let s = 0; s < steps && o.a; s++) { o.x += o.dx * sdt; o.y += o.dy * sdt; if (cellIdx(o.x, o.y) >= 0) { explode(o.x, o.y, o.d, 40); o.a = false; } }
+        if (rnd() < 0.6) spark(o.x - o.dx * 7, o.y - o.dy * 7, '#ff9d00', 1, 25, 2.5, 0);
       } else { // foreuse : traverse n cellules, 1 toutes les 90 ms
         o.ang += dt * 18; o.tm -= dt; if (o.tm > 0) continue;
-        const i = cellIdx(o.x, o.y + 4);
-        if (i >= 0) { hit(i, o.d); spark(o.x, o.y + 4, '#39ff14', 3, 90); o.n--; o.tm = 0.09; if (o.n <= 0) o.a = false; }
-        else o.y += 150 * dt;
-        if (o.y > H + 20) o.a = false;
+        const i = cellIdx(o.x + o.dx * 4, o.y + o.dy * 4);
+        if (i >= 0) { hit(i, o.d); spark(o.x, o.y, '#39ff14', 3, 90); o.n--; o.tm = 0.09; if (o.n <= 0) o.a = false; }
+        else { o.x += o.dx * 160 * dt; o.y += o.dy * 160 * dt; }
       }
+      if (o.y > H + 20 || o.x < -20 || o.x > W + 20 || o.y < -20) o.a = false;
       if (!T) o.a = false;
     }
   }
 
-  // ---------- vaisseau + tir auto ----------
-  const ship = { x: W / 2, y: 100, col: -1, aimT: 0 };
-  const cd = [0, 0, 0, 0]; let beam = null;
+  // ---------- vaisseau dynamique + tir auto ----------
+  // Le vaisseau vole librement au-dessus du terrain (ressort amorti vers un point de vol qui change), pivote vers sa cible et tire en biais.
+  const ship = { x: W / 2, y: 100, vx: 0, vy: 0, ang: Math.PI / 2, hx: W / 2, hy: 100, hT: 0, col: -1, aimT: 0, tx: W / 2, ty: 300 };
+  const cd = [0, 0, 0, 0]; let beam = null, shake = 0;
   const colOf = (x) => Math.floor((x - T.x) / T.cs);
   function pickAim() {
-    const c = (rnd() * T.cols) | 0; if (T.top[c] < T.rows) { ship.col = c; ship.aimT = 0.8 + rnd() * 0.8; }
+    const c0 = T.x > -1e4 ? colOf(ship.x) : 0;
+    for (let k = 0; k < 12; k++) { const c = Math.max(0, Math.min(T.cols - 1, c0 + ((rnd() * 17) | 0) - 8)); if (T.top[c] < T.rows) { ship.col = c; ship.aimT = 0.8 + rnd() * 1.2; return; } }
+    for (let c = 0; c < T.cols; c++) if (T.top[c] < T.rows) { ship.col = c; return; }
+  }
+  // premier cube vivant sur le rayon (pas de 3 px) ; renvoie l'index, la position d'impact dans hx/hy
+  let rhx = 0, rhy = 0;
+  function rayFirst(x, y, dx, dy) {
+    for (let d = 0; d < 700; d += 3) { const qx = x + dx * d, qy = y + dy * d; if (qy > H + 10 || qx < -10 || qx > W + 10) break; const i = cellIdx(qx, qy); if (i >= 0) { rhx = qx; rhy = qy; return i; } }
+    rhx = x + dx * 700; rhy = y + dy * 700; return -1;
   }
   const wl = (i) => S.w[i].l;
-  const wdps = (i) => { const w = E.WEAPONS[i], l = wl(i); return E.dmg(w, l) * E.rate(w, E.rlvl(l)) * (w.id === 'impulsion' || w.id === 'pulse' ? E.shots(l) : w.id === 'missile' ? 5 : E.pierce(w, l)); };
+  const wdps = (i) => { const w = E.WEAPONS[i], l = wl(i); return E.dmg(w, l) * E.rate(w, E.rlvl(l)) * (w.id === 'pulse' ? 1 : w.id === 'missile' ? 5 : E.pierce(w, l)); };
   function fire(dt) {
     beam = null; if (!T || T.enter < 1) return;
+    const ca = Math.cos(ship.ang), sa = Math.sin(ship.ang), nx = ship.x + ca * 12, ny = ship.y + sa * 12;
     for (let i = 0; i < 4 && T; i++) {
       const w = E.WEAPONS[i]; if (!S.w[i].u) continue;
-      const l = wl(i), d = E.dmg(w, l), r = E.rate(w, E.rlvl(l)), sx0 = ship.x, sy0 = ship.y + 12;
+      const l = wl(i), d = E.dmg(w, l), r = E.rate(w, E.rlvl(l));
       if (w.id === 'laser') {
-        const c = colOf(sx0); if (c < 0 || c >= T.cols) continue;
-        const pierce = E.pierce(w, l); let n = 0, lastY = 0;
-        for (let rr = T.top[c]; rr < T.rows && n < pierce; rr++) { const j = rr * T.cols + c; if (T.hp[j] > 0) { n++; lastY = T.y + (rr + 1) * T.cs; hit(j, d * r * dt); if (!T) break; } }
-        if (n) beam = { x: sx0, y: lastY, l };
+        const pierce = E.pierce(w, l); let n = 0, last = -1, ex = 0, ey = 0;
+        for (let k = 0; k < 700 && n < pierce && T; k += 3) {
+          const qx = nx + ca * k, qy = ny + sa * k; if (qy > H + 10) break;
+          const j = cellIdx(qx, qy); if (j >= 0 && j !== last) { last = j; n++; ex = qx; ey = qy; hit(j, d * r * dt); }
+        }
+        if (n) beam = { x: nx, y: ny, ex, ey, l };
         continue;
       }
       cd[i] -= dt;
       for (let g = 0; cd[i] <= 0 && g < 3 && T; g++) {
         cd[i] += 1 / r;
-        if (w.id === 'pulse') { // hitscan : un trait par canon, sur la colonne visée
+        if (w.id === 'pulse') { // traits instantanés, en éventail selon le nombre de canons
           const n = E.shots(l);
           for (let s = 0; s < n && T; s++) {
-            const c = colOf(sx0) + (s % 2 ? -Math.ceil(s / 2) : Math.ceil(s / 2)); if (c < 0 || c >= T.cols || T.top[c] >= T.rows) continue;
-            const j = T.top[c] * T.cols + c, y = T.y + T.top[c] * T.cs; tracer(T.x + (c + 0.5) * T.cs, sy0, y); spark(T.x + (c + 0.5) * T.cs, y, '#4fe8ee', 1, 50); hit(j, d / n * 1.15);
+            const a = ship.ang + (s - (n - 1) / 2) * 0.07, dx = Math.cos(a), dy = Math.sin(a), j = rayFirst(nx, ny, dx, dy);
+            tracer(nx, ny, rhx, rhy); if (j >= 0) { spark(rhx, rhy, '#4fe8ee', 1, 60, 2); hit(j, d / n * 1.15); }
           }
-        } else if (w.id === 'missile') newProj(2, sx0 + (g & 1 ? 7 : -7), sy0, 60, d, 0);
-        else newProj(3, sx0, sy0, 0, d, E.pierce(w, l));
+        } else if (w.id === 'missile') { const a = ship.ang + (rnd() - 0.5) * 0.5; newProj(2, nx, ny, Math.cos(a), Math.sin(a), 80, d, 0); }
+        else newProj(3, nx, ny, ca, sa, 0, d, E.pierce(w, l));
       }
     }
   }
   function updateShip(dt) {
-    let tx = W / 2;
-    if (T && T.enter >= 1) {
+    const live = T && T.enter >= 1;
+    if (live) {
       ship.aimT -= dt; if (ship.col < 0 || ship.aimT <= 0 || T.top[ship.col] >= T.rows) pickAim();
-      if (ship.col >= 0) tx = T.x + (ship.col + 0.5) * T.cs;
+      if (ship.col >= 0) { ship.tx = T.x + (ship.col + 0.5) * T.cs; ship.ty = T.y + (T.top[ship.col] + 0.5) * T.cs; }
+    } else { ship.tx = W / 2; ship.ty = H; }
+    ship.hT -= dt;
+    if (ship.hT <= 0) { // nouveau point de vol
+      const top = H * 0.14, bot = (T ? T.ty : H * 0.46) - 34;
+      ship.hx = Math.max(24, Math.min(W - 24, ship.tx + (rnd() - 0.5) * 200)); ship.hy = top + rnd() * Math.max(10, bot - top); ship.hT = 1.4 + rnd() * 1.8;
     }
-    const dx = tx - ship.x, st = 280 * dt; ship.x += Math.abs(dx) < st ? dx : Math.sign(dx) * st;
-    ship.y = (T ? T.ty : H * 0.46) - 44 + Math.sin(time * 3) * 2;
+    const ax = (ship.hx - ship.x) * 5 - ship.vx * 3, ay = (ship.hy - ship.y) * 5 - ship.vy * 3;
+    ship.vx += ax * dt; ship.vy += ay * dt; ship.x += ship.vx * dt; ship.y += ship.vy * dt;
+    let want = Math.atan2(ship.ty - ship.y, ship.tx - ship.x), da = want - ship.ang;
+    da = Math.atan2(Math.sin(da), Math.cos(da)); ship.ang += da * Math.min(1, dt * 7);
+    // traînée de réacteur
+    const sp = Math.hypot(ship.vx, ship.vy);
+    if (rnd() < 0.35 + sp / 200) spark(ship.x - Math.cos(ship.ang) * 10, ship.y - Math.sin(ship.ang) * 10, rnd() < 0.5 ? '#ff2bd6' : '#4fe8ee', 1, 20, 2, 0);
   }
 
   // ---------- bonus « ? » ----------
@@ -211,13 +239,13 @@
 
   // ---------- update ----------
   function update(dt) {
-    time += dt; if (S.boost > 0) S.boost -= dt;
+    time += dt; if (S.boost > 0) S.boost -= dt; if (shake > 0) shake = Math.max(0, shake - dt * 30);
     for (let i = 0; i < NS; i++) { sy[i] += 6 * dt; if (sy[i] > H) { sy[i] = 0; sx[i] = rnd() * W; } }
     if (!T) { respawn -= dt; if (respawn <= 0) { T = build(S.level); ship.col = -1; } }
     else if (T.enter < 1) { T.enter = Math.min(1, T.enter + dt / 0.9); const e = 1 - Math.pow(1 - T.enter, 3); T.y = H + 10 + (T.ty - H - 10) * e; }
     else T.x = T.bx + Math.sin(time * 0.35) * T.amp;
     updateShip(dt); fire(dt); updateProj(dt); updateBonus(dt);
-    for (let i = 0; i < NP; i++) if (pl[i] > 0) { pl[i] -= dt; px[i] += pvx[i] * dt; py[i] += pvy[i] * dt; pvy[i] += 160 * dt; }
+    for (let i = 0; i < NP; i++) if (pl[i] > 0) { pl[i] -= dt; px[i] += pvx[i] * dt; py[i] += pvy[i] * dt; pvy[i] += 160 * dt; pvx[i] *= 0.98; }
     for (const o of rings) if (o.l > 0) o.l -= dt;
     for (const o of trc) if (o.l > 0) o.l -= dt;
     for (const o of texts) if (o.l > 0) { o.l -= dt; o.y -= 20 * dt; }
@@ -227,16 +255,23 @@
 
   // ---------- rendu ----------
   function draw() {
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0, cv.width, cv.height);
-    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-    ctx.fillStyle = 'rgba(160,230,255,.5)'; for (let i = 0; i < NS; i++) ctx.fillRect(sx[i], sy[i], 1.3, 1.3);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.drawImage(bg, 0, 0, cv.width, cv.height);
+    const k0 = scale * dpr, shx = shake ? (rnd() - 0.5) * shake : 0, shy = shake ? (rnd() - 0.5) * shake : 0;
+    ctx.setTransform(k0, 0, 0, k0, shx * k0, shy * k0);
+    ctx.fillStyle = 'rgba(160,230,255,1)';
+    ctx.globalAlpha = 0.35 + 0.25 * Math.sin(time * 2); for (let i = 0; i < NS; i += 2) ctx.fillRect(sx[i], sy[i], 1.4, 1.4);
+    ctx.globalAlpha = 0.35 + 0.25 * Math.cos(time * 1.7); for (let i = 1; i < NS; i += 2) ctx.fillRect(sx[i], sy[i], 1.1, 1.1);
+    ctx.globalAlpha = 1;
     if (T) {
       const t = T, cs = t.cs;
       const r0 = Math.max(0, Math.floor(-t.y / cs)), r1 = Math.min(t.rows - 1, Math.floor((H - t.y) / cs));
       const c0 = Math.max(0, Math.floor(-t.x / cs)), c1 = Math.min(t.cols - 1, Math.floor((W - t.x) / cs));
       BN.fill(0);
-      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const i = r * t.cols + c; if (t.hp[i] > 0) { const b = t.sh[i]; BK[b][BN[b]++] = i; } }
-      for (let b = 0; b < 4; b++) {
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        const i = r * t.cols + c, h = t.hp[i]; if (h <= 0) continue;
+        const b = h >= t.hpc ? t.sh[i] : 2 + Math.min(3, ((1 - h / t.hpc) * 4) | 0); BK[b][BN[b]++] = i;
+      }
+      for (let b = 0; b < NB; b++) {
         if (!BN[b]) continue; ctx.fillStyle = t.pal[b]; ctx.beginPath();
         for (let k = 0; k < BN[b]; k++) { const i = BK[b][k]; ctx.rect(t.x + (i % t.cols) * cs, t.y + ((i / t.cols) | 0) * cs, cs + 0.6, cs + 0.6); }
         ctx.fill();
@@ -244,32 +279,43 @@
       // contour de surface (escalier blanc + halo néon)
       ctx.beginPath();
       for (let c = c0; c <= c1; c++) { const y = t.y + Math.min(t.top[c], t.rows) * cs, x = t.x + c * cs; if (c === c0) ctx.moveTo(x, y); else ctx.lineTo(x, y); ctx.lineTo(x + cs, y); }
-      ctx.lineJoin = 'miter'; ctx.strokeStyle = t.edge; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.lineJoin = 'miter'; ctx.strokeStyle = t.edge; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2; ctx.stroke();
+      // lueur sur les cubes les plus abîmés
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; const gl = glow(t.pal[5], 32);
+      for (let k = 0; k < BN[5] && k < 60; k++) { const i = BK[5][k]; ctx.drawImage(gl, t.x + (i % t.cols) * cs - cs * 0.5, t.y + ((i / t.cols) | 0) * cs - cs * 0.5, cs * 2, cs * 2); }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
     ctx.globalCompositeOperation = 'lighter';
-    for (const o of trc) if (o.l > 0) { ctx.globalAlpha = o.l / 0.09; ctx.strokeStyle = '#4fe8ee'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(o.x, o.y1); ctx.lineTo(o.x, o.y2); ctx.stroke(); }
+    for (const o of trc) if (o.l > 0) { ctx.globalAlpha = o.l / 0.09; ctx.strokeStyle = '#4fe8ee'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(o.x1, o.y1); ctx.lineTo(o.x2, o.y2); ctx.stroke(); ctx.drawImage(glow('#4fe8ee', 32), o.x2 - 8, o.y2 - 8, 16, 16); }
     ctx.globalAlpha = 1;
     if (beam) {
       const j = 0.75 + 0.25 * Math.sin(time * 90), w = 2 + Math.min(3, beam.l / 20);
-      ctx.strokeStyle = 'rgba(255,43,214,.35)'; ctx.lineWidth = w * 3 * j; ctx.beginPath(); ctx.moveTo(beam.x, ship.y + 12); ctx.lineTo(beam.x, beam.y); ctx.stroke();
-      ctx.strokeStyle = '#ffd6f8'; ctx.lineWidth = w * 0.7; ctx.stroke(); ctx.drawImage(glow('#ff2bd6', 64), beam.x - 20, beam.y - 20, 40, 40);
+      ctx.strokeStyle = 'rgba(255,43,214,.35)'; ctx.lineWidth = w * 3 * j; ctx.beginPath(); ctx.moveTo(beam.x, beam.y); ctx.lineTo(beam.ex, beam.ey); ctx.stroke();
+      ctx.strokeStyle = '#ffd6f8'; ctx.lineWidth = w * 0.7; ctx.stroke(); ctx.drawImage(glow('#ff2bd6', 64), beam.ex - 20, beam.ey - 20, 40, 40);
     }
     for (let k = 0; k < PN; k++) {
       const o = P[k]; if (!o.a) continue;
-      if (o.t === 2) { ctx.fillStyle = '#fff6a0'; ctx.fillRect(o.x - 2, o.y - 6, 4, 12); ctx.drawImage(glow('#ffe600', 48), o.x - 14, o.y - 14, 28, 28); }
+      if (o.t === 2) { ctx.strokeStyle = '#fff6a0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(o.x - o.dx * 6, o.y - o.dy * 6); ctx.lineTo(o.x + o.dx * 6, o.y + o.dy * 6); ctx.stroke(); ctx.drawImage(glow('#ffe600', 48), o.x - 14, o.y - 14, 28, 28); }
       else { ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.ang); ctx.fillStyle = '#c8ffb8'; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(5, 0); ctx.lineTo(0, 8); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.drawImage(glow('#39ff14', 48), o.x - 14, o.y - 14, 28, 28); }
     }
     let last = '';
-    for (let i = 0; i < NP; i++) if (pl[i] > 0) { if (pc[i] !== last) ctx.fillStyle = last = pc[i]; ctx.globalAlpha = pl[i] / pml[i]; ctx.fillRect(px[i] - 1.5, py[i] - 1.5, 3, 3); }
+    for (let i = 0; i < NP; i++) if (pl[i] > 0) { if (pc[i] !== last) ctx.fillStyle = last = pc[i]; ctx.globalAlpha = pl[i] / pml[i]; const z = psz[i]; ctx.fillRect(px[i] - z / 2, py[i] - z / 2, z, z); }
     ctx.lineWidth = 2;
     for (const o of rings) if (o.l > 0) { const p = 1 - o.l / 0.35; ctx.globalAlpha = 1 - p; ctx.strokeStyle = o.c; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * (0.2 + 0.8 * p), 0, 6.283); ctx.stroke(); }
     ctx.globalAlpha = 1;
-    // vaisseau : triangle blanc pointé vers le terrain
-    const X = ship.x, Y = ship.y; ctx.drawImage(glow('#4fe8ee', 96), X - 28, Y - 28, 56, 56);
+    // vaisseau : triangle néon orienté vers sa cible, flamme selon la vitesse
+    const X = ship.x, Y = ship.y, sp = Math.hypot(ship.vx, ship.vy);
+    ctx.drawImage(glow('#4fe8ee', 96), X - 28, Y - 28, 56, 56);
+    ctx.globalCompositeOperation = 'source-over'; ctx.save(); ctx.translate(X, Y); ctx.rotate(ship.ang);
+    const fl = 5 + sp / 18 + rnd() * 4;
+    ctx.fillStyle = '#ff2bd6'; ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(-6 - fl, 0); ctx.lineTo(-6, 4); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-6, -2); ctx.lineTo(-6 - fl * 0.5, 0); ctx.lineTo(-6, 2); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
-    ctx.beginPath(); ctx.moveTo(X, Y + 12); ctx.lineTo(X + 10, Y - 10); ctx.lineTo(X, Y - 4); ctx.lineTo(X - 10, Y - 10); ctx.closePath();
-    ctx.fillStyle = '#121212'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#4fe8ee'; for (let i = 1; i < 4; i++) if (S.w[i].u) { ctx.fillStyle = E.WEAPONS[i].color; ctx.fillRect(X - 7 + (i - 1) * 5.5, Y - 8, 3.5, 3.5); }
+    ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-9, -10); ctx.lineTo(-4, 0); ctx.lineTo(-9, 10); ctx.closePath();
+    ctx.fillStyle = '#0d1418'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.strokeStyle = '#4fe8ee'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-2, 0); ctx.stroke();
+    for (let i = 1; i < 4; i++) if (S.w[i].u) { ctx.fillStyle = E.WEAPONS[i].color; ctx.fillRect(-5 + (i - 1) * 3.5 - 4, i % 2 ? -7 : 4, 3, 3); }
+    ctx.restore();
     // bonus
     if (B.on) {
       ctx.strokeStyle = '#ffe600'; ctx.lineWidth = 2; ctx.strokeRect(B.x - 11, B.y - 11, 22, 22); ctx.fillStyle = '#ffe600'; ctx.font = '700 16px monospace'; ctx.textAlign = 'center'; ctx.fillText('?', B.x, B.y + 6);
@@ -344,7 +390,6 @@
   cv.addEventListener('pointerdown', (e) => {
     const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
     if (B.on && Math.abs(x - B.x) < 30 && Math.abs(y - B.y) < 30) { B.on = false; B.t = 40; const g = Math.max(S.rate * 60, E.valueAt(S.level) * 30); S.money += g; ftext(B.x, B.y, '+' + fmt(g) + ' CR', '#ffe600'); return; }
-    if (T && T.enter >= 1) { const c = colOf(x); if (c >= 0 && c < T.cols && T.top[c] < T.rows) { const yy = T.y + T.top[c] * T.cs; tracer(x, ship.y + 12, yy); spark(x, yy, '#4fe8ee', 3, 70); hit(T.top[c] * T.cols + c, E.dmg(E.WEAPONS[0], S.w[0].l) * 2); } }
   });
 
   // ---------- boucle ----------
