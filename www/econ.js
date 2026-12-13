@@ -27,11 +27,13 @@
     valueAt: (L) => 0.3 * 3 * Math.pow(HP_GROW, L - 1),
     // forme du secteur L : 'boss' tous les 10, planète sur impair, mur sur pair
     kind: (L) => (L % 10 === 0 ? 'boss' : L % 2 ? 'planet' : 'wall'),
-    radiusAt: (L) => Math.min(8, 5 + Math.floor(L / 10)),
+    // planète entière à l'écran : rayon en cubes (la taille d'un cube s'adapte à l'écran)
+    radiusAt: (L) => Math.min(14, 7 + Math.floor(L / 8)) + (E.kind(L) === 'boss' ? 2 : 0),
     // objectif d'un secteur = nb de cellules à détruire (le terrain, lui, est bien plus grand)
-    goal: (L) => { const k = E.kind(L); return k === 'wall' ? Math.round(24 * E.wallRows(L) * 0.9) : Math.round(Math.PI * Math.pow(E.radiusAt(L) + (k === 'boss' ? 3 : 0), 2)); },
+    // nb de cubes à détruire = TOUS les cubes du secteur (approx. utilisée par la sim ; le jeu compte les vrais)
+    goal: (L) => (E.kind(L) === 'wall' ? Math.round(18 * E.wallRows(L) * 0.94) : Math.round(Math.PI * Math.pow(E.radiusAt(L) + 0.3, 2))),
     rlvl: (l) => Math.floor(l / 2),   // un seul bouton d'amélioration : dégâts +1/niv, cadence +1 tous les 2 niv
-    wallRows: (L) => Math.min(6, 2 + Math.floor(L / 12)),
+    wallRows: (L) => Math.min(10, 4 + Math.floor(L / 10)),
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.Econ = E;
 })(typeof window !== 'undefined' ? window : globalThis);

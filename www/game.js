@@ -70,8 +70,9 @@
   function build(L) {
     const kind = E.kind(L), hue = HUES[Math.floor((L - 1) / 2) % HUES.length], boss = kind === 'boss';
     let cols, rows, cs, R = 0;
-    if (kind === 'wall') { cols = 36; rows = 24; cs = 10; }
-    else { R = 15 + Math.min(6, Math.floor(L / 10)) + (boss ? 2 : 0); cols = rows = 2 * R + 1; cs = 12; }
+    const ty = Math.max(Math.round(H * 0.24), 118), room = H - ty - 8; // tout le secteur tient à l'écran, sous le HUD
+    if (kind === 'wall') { cols = 18; rows = E.wallRows(L); cs = Math.min(20, Math.floor(room / rows)); cols = Math.floor(W / cs); }
+    else { R = E.radiusAt(L); cols = rows = 2 * R + 1; cs = Math.max(6, Math.floor(Math.min(W - 8, room) / cols)); }
     const n = cols * rows, hp = new Float32Array(n), sh = new Uint8Array(n), top = new Int16Array(cols), hpc = E.hpAt(L) * (boss ? 3 : 1);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       let ok, depth;
@@ -81,10 +82,11 @@
       hp[r * cols + c] = hpc; sh[r * cols + c] = rnd() < 0.3 ? 1 : 0; // légère texture
       void depth;
     }
+    let total = 0; for (let i = 0; i < n; i++) if (hp[i] > 0) total++;
     for (let c = 0; c < cols; c++) { let r = 0; while (r < rows && hp[r * cols + c] <= 0) r++; top[c] = r; }
     const w = cols * cs;
-    return { kind, L, hue, cols, rows, cs, hp, sh, top, hpc, goal: E.goal(L), done: 0, val: E.valueAt(L) * (boss ? 3 : 1), w, h: rows * cs,
-      bx: (W - w) / 2, x: (W - w) / 2, y: H + 10, ty: Math.round(H * 0.46), amp: kind === 'wall' ? 0 : 16, enter: 0,
+    return { kind, L, hue, cols, rows, cs, hp, sh, top, hpc, goal: total, done: 0, val: E.valueAt(L) * (boss ? 3 : 1), w, h: rows * cs,
+      bx: (W - w) / 2, x: (W - w) / 2, y: H + 10, ty, amp: kind === 'wall' ? 0 : Math.max(0, Math.min(16, (W - w) / 2 - 4)), enter: 0,
       // 0-1 intact (sombre), 2-5 = dégâts croissants → néon vif
       pal: [`hsl(${hue},60%,8%)`, `hsl(${hue},60%,10.5%)`, `hsl(${hue},85%,20%)`, `hsl(${hue},100%,32%)`, `hsl(${hue},100%,47%)`, `hsl(${hue},100%,68%)`],
       edge: `hsla(${hue},100%,60%,.35)` };
@@ -218,8 +220,12 @@
     } else { ship.tx = W / 2; ship.ty = H; }
     ship.hT -= dt;
     if (ship.hT <= 0) { // nouveau point de vol
-      const top = H * 0.14, bot = (T ? T.ty : H * 0.46) - 34;
-      ship.hx = Math.max(24, Math.min(W - 24, ship.tx + (rnd() - 0.5) * 200)); ship.hy = top + rnd() * Math.max(10, bot - top); ship.hT = 1.4 + rnd() * 1.8;
+      // descend avec la surface : jamais sous le terrain de la colonne survolée
+      ship.hx = Math.max(24, Math.min(W - 24, ship.tx + (rnd() - 0.5) * 200));
+      let bot = H - 30;
+      if (T) { const c = colOf(ship.hx); if (c >= 0 && c < T.cols && T.top[c] < T.rows) bot = T.y + T.top[c] * T.cs - 28; }
+      bot = Math.min(bot, ship.ty - 40); const top = H * 0.1;
+      ship.hy = top + rnd() * Math.max(10, bot - top); ship.hT = 1.4 + rnd() * 1.8;
     }
     const ax = (ship.hx - ship.x) * 5 - ship.vx * 3, ay = (ship.hy - ship.y) * 5 - ship.vy * 3;
     ship.vx += ax * dt; ship.vy += ay * dt; ship.x += ship.vx * dt; ship.y += ship.vy * dt;
@@ -278,7 +284,8 @@
       }
       // contour de surface (escalier blanc + halo néon)
       ctx.beginPath();
-      for (let c = c0; c <= c1; c++) { const y = t.y + Math.min(t.top[c], t.rows) * cs, x = t.x + c * cs; if (c === c0) ctx.moveTo(x, y); else ctx.lineTo(x, y); ctx.lineTo(x + cs, y); }
+      let on = false;
+      for (let c = c0; c <= c1; c++) { if (t.top[c] >= t.rows) { on = false; continue; } const y = t.y + t.top[c] * cs, x = t.x + c * cs; if (on) ctx.lineTo(x, y); else ctx.moveTo(x, y); ctx.lineTo(x + cs, y); on = true; }
       ctx.lineJoin = 'miter'; ctx.strokeStyle = t.edge; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2; ctx.stroke();
       // lueur sur les cubes les plus abîmés
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; const gl = glow(t.pal[5], 32);

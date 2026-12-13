@@ -2,7 +2,7 @@
 
 ## Design (GDD court)
 - **Boucle** : armes auto-tirent → cellules détruites = CR → acheter des niveaux d'arme → planètes plus dures → prestige.
-- **Terrain** : planète-cube géante (anneaux de teintes, surface blanche en escalier) ou mur plein. Objectif d'un secteur = N cellules détruites (`Econ.goal`), les PV/valeurs par cellule croissent de ×1,17/secteur. Tous les 10 : boss (PV ×3). AUTO = planète suivante, FARM = reste.
+- **Terrain** : planète-cube géante (anneaux de teintes, surface blanche en escalier) ou mur plein. Objectif d'un secteur = détruire TOUS ses cubes (la planète tient entièrement à l'écran ; rayon 7→14 cubes, `Econ.radiusAt`), les PV/valeurs par cellule croissent de ×1,17/secteur. Tous les 10 : boss (PV ×3). AUTO = planète suivante, FARM = reste.
 - **Armes** (déblocage 0 / 4K / 200K / 8M CR) : Impulsion (traits instantanés, canons multiples), Laser (faisceau continu, perce N cellules), Missile (zone), Foreuse (traverse N cellules).
 - **Revenus** : multiplicateur = (1 + 0,25 × points de prestige) × boost ×2 ; hors-ligne = 50 % du revenu/s, max 2 h. Bonus « ? » volant (tap = ~1 min de revenus). Pas de tir manuel : le joueur ne tape jamais pour détruire.
 - **Gemmes** ◆ : +1 par planète, +3 par boss (dépense à venir : compétences).
