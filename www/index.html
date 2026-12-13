@@ -11,7 +11,7 @@
 html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;overflow:hidden;touch-action:manipulation}
 #app{position:relative;margin:0 auto;height:100%;max-width:480px;display:flex;flex-direction:column;background:#121212;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
 #field{flex:1;min-height:0;position:relative}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
 #hud{position:absolute;inset:0 0 auto 0;display:flex;justify-content:space-between;padding:12px;pointer-events:none}
 #hud>*{pointer-events:auto}
 #hl{width:80px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
@@ -20,8 +20,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #money{font-size:26px;font-weight:800;letter-spacing:1px;text-shadow:0 0 12px #00f6ff66}
 #mult{font-size:16px;font-weight:700;color:#4fe8ee;text-shadow:0 0 8px #00f6ff88}
 #hr{width:80px;text-align:right;font-size:11px;line-height:1.35}
-#mini{width:56px;height:56px;margin-left:auto;border:3px solid #555;background:#111;display:flex;align-items:center;justify-content:center;margin-bottom:4px}
-#orb{width:26px;height:26px;border-radius:50%;background:conic-gradient(#111 0,#111 var(--p,0%),var(--h,#0aa) 0);box-shadow:0 0 12px var(--h,#0aa)}
+#mini{width:62px;height:62px;margin-left:auto;border:3px solid #555;background:#0b0b0e;margin-bottom:4px}
+#map{position:static;display:block;width:100%;height:100%;image-rendering:pixelated}
 .btn{position:relative;background:#111;color:#fff;border:2px solid #444;font:inherit;padding:10px 12px;min-width:44px}
 .btn::before,.btn::after{content:"";position:absolute;width:10px;height:10px;border:2px solid #4fe8ee;pointer-events:none}
 .btn::before{left:-2px;top:-2px;border-right:0;border-bottom:0}
@@ -56,7 +56,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
     <div id="hud">
       <div id="hl"><div id="gems">◆ 0</div><button class="btn" id="gear">⚙</button></div>
       <div id="hc"><div id="money">0 CR</div><div id="mult">x1.00</div></div>
-      <div id="hr"><div id="mini"><div id="orb"></div></div><div id="gal">Galaxie 1</div><div id="pl">Planète 1</div><div id="prog">0/0</div></div>
+      <div id="hr"><div id="mini"><canvas id="map" width="112" height="112"></canvas></div><div id="gal">Galaxie 1</div><div id="pl">Planète 1</div><div id="prog">0/0</div></div>
     </div>
   </div>
   <div id="panel"></div>

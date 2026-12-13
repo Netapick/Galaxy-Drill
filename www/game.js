@@ -77,8 +77,10 @@
     }
     let total = 0; for (let i = 0; i < n; i++) if (hp[i] > 0) total++;
     for (let c = 0; c < cols; c++) { let r = 0; while (r < rows && hp[r * cols + c] <= 0) r++; top[c] = r; }
-    const w = cols * cs;
-    return { kind, L, hue, cols, rows, cs, hp, sh, top, hpc, goal: total, done: 0, val: E.valueAt(L) * (boss ? 3 : 1), w, h: rows * cs,
+    const w = cols * cs, map = document.createElement('canvas'); map.width = cols; map.height = rows;
+    const mx = map.getContext('2d'); mx.fillStyle = `hsl(${hue},90%,42%)`;
+    for (let i = 0; i < n; i++) if (hp[i] > 0) mx.fillRect(i % cols, (i / cols) | 0, 1, 1);
+    return { map, mx, kind, L, hue, cols, rows, cs, hp, sh, top, hpc, goal: total, done: 0, val: E.valueAt(L) * (boss ? 3 : 1), w, h: rows * cs,
       x: 0, y: 0, enter: 0,
       // 0-1 intact (sombre), 2-5 = dégâts croissants → néon vif
       pal: [`hsl(${hue},60%,8%)`, `hsl(${hue},60%,10.5%)`, `hsl(${hue},85%,20%)`, `hsl(${hue},100%,32%)`, `hsl(${hue},100%,47%)`, `hsl(${hue},100%,68%)`],
@@ -114,6 +116,7 @@
     const hp = T.hp, b = hp[i]; if (b <= 0) return d;
     hp[i] = b - d; if (hp[i] > 0) return 0;
     hp[i] = 0; const c = i % T.cols, r = (i / T.cols) | 0, x = T.x + (c + 0.5) * T.cs, y = T.y + (r + 0.5) * T.cs;
+    T.mx.clearRect(c, r, 1, 1); // mini-carte
     spark(x, y, T.pal[4], 2, 60, 4.5);
     if (r <= T.top[c]) { let k = r + 1; while (k < T.rows && hp[k * T.cols + c] <= 0) k++; T.top[c] = k; }
     earn(T.val, x, y); spark(x, y, T.pal[5], 2, 80);
@@ -368,7 +371,7 @@
     tx($('money'), fmt(S.money) + ' CR'); tx($('mult'), 'x' + mult().toFixed(2)); tx($('gems'), '◆ ' + S.gems);
     const L = T ? T.L : S.level, nx = S.w.findIndex((x) => !x.u);
     tx($('pl'), (T ? KIND[T.kind] : 'Planète') + ' ' + L); tx($('prog'), T ? fmt(T.done) + '/' + fmt(T.goal) : '…');
-    $('orb').style.setProperty('--p', T ? (T.done / T.goal * 100).toFixed(0) + '%' : '0%'); $('orb').style.setProperty('--h', T ? T.pal[3] : '#0aa');
+    drawMap();
     E.WEAPONS.forEach((w, i) => {
       const x = S.w[i], k = card[i]; k.c.style.display = x.u ? '' : 'none'; if (!x.u) return;
       tx(k.lv, 'Niv. ' + x.l); tx(k.dps, 'DPS ' + fmt(wdps(i)) + '/s');
@@ -378,6 +381,17 @@
     unl.style.display = nx < 0 ? 'none' : ''; if (nx >= 0) { tx(unl, 'DÉBLOQUER UNE ARME ' + fmt(E.WEAPONS[nx].unlock) + ' CR'); unl.classList.toggle('can', S.money >= E.WEAPONS[nx].unlock); }
     const bt = $('boost'); bt.innerHTML = S.boost > 0 ? 'Boost ×2<br>' + Math.ceil(S.boost / 60) + ' min' : 'Boost ×2<br>+5 min'; bt.classList.toggle('on', S.boost > 0);
     $('auto').classList.toggle('on', S.auto); tx($('auto'), S.auto ? 'AUTO' : 'FARM'); tx($('buy'), '×' + S.buy);
+  }
+  // mini-carte : la planète réelle (cubes restants), la zone vue par la caméra et le vaisseau
+  const mcv = $('map'), mc = mcv.getContext('2d');
+  function drawMap() {
+    const M = mcv.width; mc.clearRect(0, 0, M, M); if (!T) return;
+    const s = (M - 8) / Math.max(T.cols, T.rows), ox = (M - T.cols * s) / 2, oy = (M - T.rows * s) / 2, k = s / T.cs;
+    mc.imageSmoothingEnabled = false; mc.drawImage(T.map, ox, oy, T.cols * s, T.rows * s);
+    mc.strokeStyle = 'rgba(79,232,238,.35)'; mc.lineWidth = 1.5; mc.strokeRect(ox + (cam.x - T.x) * k, oy + (cam.y - T.y) * k, W * k, H * k);
+    const sx = ox + (ship.x - T.x) * k, sy = oy + (ship.y - T.y) * k;
+    mc.fillStyle = 'rgba(255,255,255,.35)'; mc.beginPath(); mc.arc(sx, sy, 7, 0, 6.283); mc.fill();
+    mc.fillStyle = '#fff'; mc.beginPath(); mc.arc(sx, sy, 3.5, 0, 6.283); mc.fill();
   }
   const KIND = { planet: 'Planète', boss: 'Boss' };
 
