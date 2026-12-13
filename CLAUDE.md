@@ -1,0 +1,18 @@
+# Galaxy Drill — mémoire du projet
+
+Idle shooter néon pour Android. Un vaisseau (triangle) flotte au-dessus d'une planète-cube géante (ou d'un mur plein) et la creuse automatiquement avec plusieurs armes ; les cellules détruites rapportent des CR, qu'on réinvestit en niveaux d'armes.
+
+## Décisions figées
+- **Direction visuelle** : celle des captures fournies par l'utilisateur (HUD sobre sur fond gris sombre + grille discrète, terrain pixel-cube creusé par le haut avec contour blanc en escalier, cartes d'armes avec DPS/pastilles/barre, boutons à coins cyan, police monospace, textes en français). Néon = cyan/magenta/jaune/vert, lueurs via sprites pré-rendus (jamais `shadowBlur`). Ne pas changer cette trame sans demande.
+- **Techno** : HTML5 Canvas 2D + JS vanilla, zéro dépendance, emballé en APK avec Capacitor (`docs/PLAN.md`). Léger : ~32 Ko, aucun asset binaire.
+- **Perf** : objets poolés, aucune allocation dans la boucle, dessin du terrain batché par teinte et culling, DPR ≤ 2, mode éco 30 fps.
+- **Économie** : `www/econ.js` est la seule source des chiffres (jeu + `tools/sim.js`). Un bouton d'amélioration par arme (dégâts +15 %/niv, cadence +1 palier / 2 niv). Cible : planète 45 ≈ 15 min, planète 65 ≈ 40 min, puis prestige.
+- Pas de marque/asset d'un autre jeu : noms d'armes et visuels propres (Impulsion, Laser, Missile, Foreuse).
+
+## Commandes
+- `node tools/sim.js 60` : simule 60 min de progression (vérifier après toute modif d'économie).
+- `node tools/bundle.js` : produit `dist/galaxy-drill-preview.html` (aperçu autonome).
+- Ouvrir `www/index.html` dans un navigateur pour jouer ; `window.__GD` expose l'état pour déboguer.
+
+## Fichiers
+`www/econ.js` économie · `www/game.js` moteur+UI · `www/index.html` structure+CSS · `docs/PLAN.md` plan/roadmap/Android.

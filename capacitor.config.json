@@ -1,0 +1,7 @@
+{
+  "appId": "com.galaxydrill.game",
+  "appName": "Galaxy Drill",
+  "webDir": "www",
+  "backgroundColor": "#05010f",
+  "android": { "allowMixedContent": false }
+}

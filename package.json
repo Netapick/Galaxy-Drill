@@ -1,0 +1,19 @@
+{
+  "name": "galaxy-drill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Galaxy Drill — idle shooter néon (Android via Capacitor)",
+  "scripts": {
+    "sim": "node tools/sim.js 60",
+    "bundle": "node tools/bundle.js",
+    "serve": "npx http-server www -p 8080 -c-1",
+    "android:add": "npx cap add android",
+    "android:sync": "npx cap sync android",
+    "android:open": "npx cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  }
+}
