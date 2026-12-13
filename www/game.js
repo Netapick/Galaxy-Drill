@@ -212,6 +212,8 @@
       }
     }
   }
+  // haut de la zone de vol : sous l'argent au centre, sous les blocs du HUD sur les côtés (gemmes/réglages à gauche, mini-carte à droite)
+  const flyTop = (x) => (x < 84 || x > W - 84 ? 122 : 86);
   function updateShip(dt) {
     const live = T && T.enter >= 1;
     if (live) {
@@ -224,11 +226,14 @@
       ship.hx = Math.max(24, Math.min(W - 24, ship.tx + (rnd() - 0.5) * 200));
       let bot = H - 30;
       if (T) { const c = colOf(ship.hx); if (c >= 0 && c < T.cols && T.top[c] < T.rows) bot = T.y + T.top[c] * T.cs - 28; }
-      bot = Math.min(bot, ship.ty - 40); const top = H * 0.1;
+      bot = Math.min(bot, ship.ty - 40); const top = flyTop(ship.hx);
       ship.hy = top + rnd() * Math.max(10, bot - top); ship.hT = 1.4 + rnd() * 1.8;
     }
     const ax = (ship.hx - ship.x) * 5 - ship.vx * 3, ay = (ship.hy - ship.y) * 5 - ship.vy * 3;
     ship.vx += ax * dt; ship.vy += ay * dt; ship.x += ship.vx * dt; ship.y += ship.vy * dt;
+    // zone de vol : jamais sous le HUD ni hors de l'écran
+    if (ship.x < 16) { ship.x = 16; ship.vx = 0; } else if (ship.x > W - 16) { ship.x = W - 16; ship.vx = 0; }
+    const ft = flyTop(ship.x); if (ship.y < ft) { ship.y = ft; if (ship.vy < 0) ship.vy = 0; } else if (ship.y > H - 16) { ship.y = H - 16; ship.vy = 0; }
     let want = Math.atan2(ship.ty - ship.y, ship.tx - ship.x), da = want - ship.ang;
     da = Math.atan2(Math.sin(da), Math.cos(da)); ship.ang += da * Math.min(1, dt * 7);
     // traînée de réacteur
@@ -409,5 +414,5 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   window.addEventListener('pagehide', save); window.addEventListener('resize', resize); setInterval(save, 5000);
   load(); resize(); refresh(true); requestAnimationFrame((t) => { prev = t; frame(t); });
-  window.__GD = { S, get T() { return T; }, fmt };
+  window.__GD = { S, ship, get T() { return T; }, fmt };
 })();
