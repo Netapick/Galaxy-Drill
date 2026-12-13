@@ -151,14 +151,14 @@
     for (let k = 0; k < PN; k++) {
       const o = P[k]; if (!o.a) continue;
       if (o.t === 2) { // missile
-        o.sp = Math.min(420, o.sp + 700 * dt); const steps = Math.max(1, Math.ceil(o.sp * dt / 5)), sdt = o.sp * dt / steps;
-        for (let s = 0; s < steps && o.a; s++) { o.x += o.dx * sdt; o.y += o.dy * sdt; if (cellIdx(o.x, o.y) >= 0) { explode(o.x, o.y, o.d, T.cs * 3.3); o.a = false; } }
+        o.sp = Math.min(240, o.sp + 400 * dt); const steps = Math.max(1, Math.ceil(o.sp * dt / 5)), sdt = o.sp * dt / steps;
+        for (let s = 0; s < steps && o.a; s++) { o.x += o.dx * sdt; o.y += o.dy * sdt; if (cellIdx(o.x, o.y) >= 0) { explode(o.x, o.y, o.d, T.cs * 1.8); o.a = false; } }
         if (rnd() < 0.6) spark(o.x - o.dx * 7, o.y - o.dy * 7, '#ff9d00', 1, 25, 2.5, 0);
       } else { // foreuse : traverse n cellules, 1 toutes les 90 ms
         o.ang += dt * 18; o.tm -= dt; if (o.tm > 0) continue;
         const i = cellIdx(o.x + o.dx * 4, o.y + o.dy * 4);
-        if (i >= 0) { o.d = hit(i, o.d); spark(o.x, o.y, '#39ff14', 3, 90); o.tm = 0.06; if (o.d <= 0) o.a = false; }
-        else { o.x += o.dx * 160 * dt; o.y += o.dy * 160 * dt; }
+        if (i >= 0) { o.d = hit(i, o.d); spark(o.x, o.y, '#39ff14', 3, 90); o.tm = 0.12; if (o.d <= 0) o.a = false; }
+        else { o.x += o.dx * 90 * dt; o.y += o.dy * 90 * dt; }
       }
       if (!T || o.y > T.y + T.h + 60 || o.x < T.x - 60 || o.x > T.x + T.w + 60 || o.y < T.y - 400) o.a = false;
     }
@@ -223,7 +223,7 @@
       const w = E.WEAPONS[i]; if (!S.w[i].u) continue;
       const l = wl(i), d = E.dmg(w, l), r = E.rate(w, E.rlvl(l));
       if (w.id === 'laser') {
-        if (rayBurn(nx, ny, ca, sa, d * r * E.pierce(w, l) * dt, 60)) beam = { x: nx, y: ny, ex: rhx, ey: rhy, l };
+        if (rayBurn(nx, ny, ca, sa, d * r * E.pierce(w, l) * dt, 6)) beam = { x: nx, y: ny, ex: rhx, ey: rhy, l };
         continue;
       }
       cd[i] -= dt;
@@ -232,7 +232,7 @@
         if (w.id === 'pulse') { // traits instantanés, en éventail selon le nombre de canons
           const n = E.shots(l);
           for (let s = 0; s < n && T; s++) {
-            const a = ship.ang + (s - (n - 1) / 2) * 0.07, ok = rayBurn(nx, ny, Math.cos(a), Math.sin(a), d / n * 1.15, 40);
+            const a = ship.ang + (s - (n - 1) / 2) * 0.07, ok = rayBurn(nx, ny, Math.cos(a), Math.sin(a), d / n * 1.15, 4);
             tracer(nx, ny, rhx, rhy); if (ok) spark(rhx, rhy, '#4fe8ee', 1, 60, 2);
           }
         } else if (w.id === 'missile') { const a = ship.ang + (rnd() - 0.5) * 0.5; newProj(2, nx, ny, Math.cos(a), Math.sin(a), 80, d, 0); }
@@ -255,7 +255,7 @@
     } else { ship.tx = ship.x; ship.ty = ship.y + 100; }
     ship.hT -= dt;
     if (ship.hT <= 0) { // nouveau point de vol : dans le vide, du côté ouvert du bloc visé (entre dans les galeries)
-      ship.hT = 1.4 + rnd() * 1.8; ship.hx = ship.tx; ship.hy = ship.ty - 90;
+      ship.hT = 2.2 + rnd() * 2.2; ship.hx = ship.tx; ship.hy = ship.ty - 90;
       if (T && ship.ti >= 0) {
         const C = T.cols, i = ship.ti, c = i % C, r = (i / C) | 0, D = [[0, -1], [-1, 0], [1, 0], [0, 1]], o = (rnd() * 4) | 0;
         for (let k = 0; k < 4; k++) {
@@ -267,10 +267,10 @@
         }
       }
     }
-    const ax = (ship.hx - ship.x) * 5 - ship.vx * 3, ay = (ship.hy - ship.y) * 5 - ship.vy * 3;
+    const ax = (ship.hx - ship.x) * 2.5 - ship.vx * 2.2, ay = (ship.hy - ship.y) * 2.5 - ship.vy * 2.2;
     ship.vx += ax * dt; ship.vy += ay * dt; ship.x += ship.vx * dt; ship.y += ship.vy * dt;
     let want = Math.atan2(ship.ty - ship.y, ship.tx - ship.x), da = want - ship.ang;
-    da = Math.atan2(Math.sin(da), Math.cos(da)); ship.ang += da * Math.min(1, dt * 7);
+    da = Math.atan2(Math.sin(da), Math.cos(da)); ship.ang += da * Math.min(1, dt * 4);
     // traînée de réacteur
     const sp = Math.hypot(ship.vx, ship.vy);
     if (rnd() < 0.35 + sp / 200) spark(ship.x - Math.cos(ship.ang) * 10, ship.y - Math.sin(ship.ang) * 10, rnd() < 0.5 ? '#ff2bd6' : '#4fe8ee', 1, 20, 2, 0);

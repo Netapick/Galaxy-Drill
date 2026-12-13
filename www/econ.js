@@ -3,10 +3,10 @@
   'use strict';
   const WEAPONS = [
     // dmg/rate = valeurs de base ; dG/rG = croissance du coût ; rStep = +% cadence / niveau ; hits = cellules touchées (estimation sim)
-    { id: 'pulse',   name: 'IMPULSION',   color: '#00f6ff', unlock: 0,   dmg: 3,   rate: 3,   cap: 24, dBase: 10,   dG: 1.28, rBase: 25,   rG: 1.30, rStep: 0.10, hits: 1 },
-    { id: 'laser',   name: 'LASER',   color: '#ff2bd6', unlock: 4e3, dmg: 14,  rate: 4,   cap: 12, dBase: 900,  dG: 1.28, rBase: 2500, rG: 1.30, rStep: 0.10, hits: 2 },
-    { id: 'missile', name: 'MISSILE', color: '#ffe600', unlock: 2e5, dmg: 90,  rate: 0.8, cap: 4,  dBase: 6e4,  dG: 1.28, rBase: 2e5,  rG: 1.32, rStep: 0.12, hits: 6 },
-    { id: 'drill',   name: 'FOREUSE',   color: '#39ff14', unlock: 8e6, dmg: 900, rate: 0.6, cap: 3,  dBase: 3e6,  dG: 1.28, rBase: 1e7,  rG: 1.32, rStep: 0.12, hits: 3 },
+    { id: 'pulse',   name: 'IMPULSION',   color: '#00f6ff', unlock: 0,   dmg: 1.5, rate: 2,   cap: 16, dBase: 10,   dG: 1.28, rBase: 25,   rG: 1.30, rStep: 0.10, hits: 1 },
+    { id: 'laser',   name: 'LASER',   color: '#ff2bd6', unlock: 4e3, dmg: 7,   rate: 3,   cap: 8,  dBase: 900,  dG: 1.28, rBase: 2500, rG: 1.30, rStep: 0.10, hits: 2 },
+    { id: 'missile', name: 'MISSILE', color: '#ffe600', unlock: 2e5, dmg: 45,  rate: 0.55, cap: 3, dBase: 6e4,  dG: 1.28, rBase: 2e5,  rG: 1.32, rStep: 0.12, hits: 3 },
+    { id: 'drill',   name: 'FOREUSE',   color: '#39ff14', unlock: 8e6, dmg: 450, rate: 0.4, cap: 2,  dBase: 3e6,  dG: 1.28, rBase: 1e7,  rG: 1.32, rStep: 0.12, hits: 3 },
   ];
   const DMG_EFF = 1.15;          // multiplicateur de dégâts par niveau
   const HP_GROW = 1.15, HP_BASE = 0.6; // PV d'un cube (les dégâts en trop traversent vers le cube suivant)

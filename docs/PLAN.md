@@ -7,7 +7,9 @@
 - **Revenus** : multiplicateur = (1 + 0,25 × points de prestige) × boost ×2 ; hors-ligne = 50 % du revenu/s, max 2 h. Bonus « ? » volant (tap = ~1 min de revenus). Pas de tir manuel : le joueur ne tape jamais pour détruire.
 - **Gemmes** ◆ : +1 par planète, +3 par boss (dépense à venir : compétences).
 
-## Fait (aperçu v0.5)
+## Fait (aperçu v0.6)
+v0.6 : dégâts ÷2, cadences ×0,7, zones touchées réduites, vaisseau/projectiles plus lents (planète 45 ≈ 40 min).
+
 v0.5 : cubes 16 px, contour sur tous les bords, creusage par cratères, vaisseau qui entre dans les cavernes, mini-carte de la planète réelle, progression remise à zéro.
 
 v0.4 : murs supprimés, planètes géantes avec caméra, dégâts perforants, rééquilibrage (planète 45 ≈ 13 min, 65 ≈ 37 min).
