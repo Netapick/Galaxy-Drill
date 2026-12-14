@@ -203,8 +203,8 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
   }
 
   // ---------- argent ----------
-  let incAcc = 0, incT = 0, pop = 0, popX = 0, popY = 0, popT = 0;
-  function earn(v, x, y) { const a = v * mult(); S.money += a; incAcc += a; pop += a; popX = x; popY = y; }
+  let incAcc = 0, incT = 0;
+  function earn(v) { const a = v * mult(); S.money += a; incAcc += a; }
 
   // ---------- particules / anneaux / traits / textes (pools) ----------
   const NP = 200, px = new Float32Array(NP), py = new Float32Array(NP), pvx = new Float32Array(NP), pvy = new Float32Array(NP), pl = new Float32Array(NP), pml = new Float32Array(NP), psz = new Float32Array(NP), pc = new Array(NP).fill('#fff'); let pn = 0;
@@ -216,19 +216,22 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
   function ring(x, y, r, c) { const o = rings[rn]; rn = (rn + 1) % 8; o.l = 0.35; o.x = x; o.y = y; o.r = r; o.c = c; }
   const trc = Array.from({ length: 24 }, () => ({ l: 0, x1: 0, y1: 0, x2: 0, y2: 0 })); let tcn = 0;
   function tracer(x1, y1, x2, y2) { const o = trc[tcn]; tcn = (tcn + 1) % 24; o.l = 0.09; o.x1 = x1; o.y1 = y1; o.x2 = x2; o.y2 = y2; }
-  const texts = Array.from({ length: 6 }, () => ({ l: 0, x: 0, y: 0, t: '', c: '#fff' })); let tn = 0;
-  function ftext(x, y, t, c) { const o = texts[tn]; tn = (tn + 1) % 6; o.l = 1.2; o.x = x; o.y = y; o.t = t; o.c = c || '#fff'; }
+  const FN = 32, flx = new Float32Array(FN), fly = new Float32Array(FN), fll = new Float32Array(FN); let fln = 0;
+  function flash(x, y) { flx[fln] = x; fly[fln] = y; fll[fln] = 0.18; fln = (fln + 1) % FN; }
+  const texts = Array.from({ length: 12 }, () => ({ l: 0, x: 0, y: 0, t: '', c: '#fff' })); let tn = 0;
+  function ftext(x, y, t, c) { const o = texts[tn]; tn = (tn + 1) % 12; o.l = 1.2; o.x = x; o.y = y; o.t = t; o.c = c || '#fff'; }
 
   // ---------- dégâts ----------
   // applique d au cube i ; renvoie les dégâts restants (surplus) une fois le cube détruit
   function hit(i, d) {
     const hp = T.hp, b = hp[i]; if (b <= 0) return d;
+    const C = T.cols; flash(T.x + (i % C) * T.cs, T.y + ((i / C) | 0) * T.cs);
     hp[i] = b - d; if (hp[i] > 0) return 0;
     hp[i] = 0; const c = i % T.cols, r = (i / T.cols) | 0, x = T.x + (c + 0.5) * T.cs, y = T.y + (r + 0.5) * T.cs;
     T.mx.clearRect(c, r, 1, 1); // mini-carte
     spark(x, y, T.pal[5], 2, 60, 4.5);
     if (r <= T.top[c]) { let k = r + 1; while (k < T.rows && hp[k * T.cols + c] <= 0) k++; T.top[c] = k; }
-    earn(T.val, x, y); spark(x, y, T.pal[6], 2, 80);
+    earn(T.val, x, y); spark(x, y, T.pal[6], 2, 80); ftext(x, y - 10, '+' + fmt(T.val * mult()) + ' CR');
     const left = d - b;
     if (++T.done >= T.goal) clear();
     return left;
@@ -282,19 +285,6 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
     const C = T.cols, c = i % C, r = (i / C) | 0, hp = T.hp;
     return r === 0 || c === 0 || c === C - 1 || r === T.rows - 1 || hp[i - C] <= 0 || hp[i + C] <= 0 || hp[i - 1] <= 0 || hp[i + 1] <= 0;
   }
-  // vise le bloc exposé le plus proche du vaisseau (échantillonnage autour de lui), sinon la surface la plus proche
-  function pickAim() {
-    const C = T.cols, c0 = colOf(ship.x), r0 = Math.floor((ship.y - T.y) / T.cs); let best = -1, bd = 1e9;
-    for (let k = 0; k < 60; k++) {
-      const c = c0 + ((rnd() * 21) | 0) - 10, r = r0 + ((rnd() * 21) | 0) - 10;
-      if (c < 0 || r < 0 || c >= C || r >= T.rows) continue;
-      const i = r * C + c; if (T.hp[i] <= 0 || !exposed(i)) continue;
-      const d = (c - c0) * (c - c0) + (r - r0) * (r - r0); if (d < bd) { bd = d; best = i; }
-    }
-    if (best < 0) { const cc = Math.max(0, Math.min(C - 1, c0)); for (let k = 0; k < C && best < 0; k++) for (const c of [cc - k, cc + k]) if (c >= 0 && c < C && T.top[c] < T.rows) { best = T.top[c] * C + c; break; } }
-    if (best !== ship.ti) ship.hT = 0;
-    ship.ti = best; ship.aimT = 0.8 + rnd() * 1.2;
-  }
   // premier cube vivant sur le rayon (pas de 3 px) ; renvoie l'index, la position d'impact dans hx/hy
   let rhx = 0, rhy = 0;
   function rayFirst(x, y, dx, dy) {
@@ -339,11 +329,12 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
         cd[i] += 1 / r;
         if (w.id === 'pulse') { // traits instantanés, en éventail selon le nombre de canons
           const n = E.shots(l);
-          for (let s = 0; s < n && T; s++) {
-            const a = ship.ang + (s - (n - 1) / 2) * 0.07, ok = rayBurn(nx, ny, Math.cos(a), Math.sin(a), d / n * 1.15, 1); // tir direct : pas de zone d'impact
-            tracer(nx, ny, rhx, rhy); if (ok) spark(rhx, rhy, '#4fe8ee', 1, 60, 2);
+          for (let s = 0; s < n && T && nearN; s++) { // tir direct sur un cube exposé à portée : pas de zone d'impact
+            const j = near[(rnd() * nearN) | 0]; if (T.hp[j] <= 0) continue;
+            const x = T.x + (j % T.cols + 0.5) * T.cs, y = T.y + (((j / T.cols) | 0) + 0.5) * T.cs;
+            tracer(nx, ny, x, y); spark(x, y, '#4fe8ee', 1, 60, 2); hit(j, d / n * 1.15);
           }
-        } else if (w.id === 'missile') { const a = ship.ang + (rnd() - 0.5) * 0.5; newProj(2, nx, ny, Math.cos(a), Math.sin(a), 80, d, 0); }
+        } else if (w.id === 'missile') { const j = nearN ? near[(rnd() * nearN) | 0] : ship.ti, x = T.x + (j % T.cols + 0.5) * T.cs - nx, y = T.y + (((j / T.cols) | 0) + 0.5) * T.cs - ny, m = Math.hypot(x, y) || 1; newProj(2, nx, ny, x / m, y / m, 80, d, 0); }
         else newProj(3, nx, ny, ca, sa, 0, d * E.pierce(w, l), 0);
       }
     }
@@ -355,27 +346,49 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
     if (T) { tx = T.w > W ? Math.max(T.x - 30, Math.min(T.x + T.w - W + 30, tx)) : T.x + (T.w - W) / 2; ty = Math.min(ty, T.y + T.h - H + 30); }
     const k = snap ? 1 : Math.min(1, dt * 4); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
   }
+  // cubes exposés à portée du vaisseau (rafraîchi 4×/s) : chaque tir en choisit un → la paroi est grignotée à plusieurs endroits
+  const RANGE = 9, near = new Int32Array(400); let nearN = 0, scanT = 0;
+  function scanNear() {
+    nearN = 0; const C = T.cols, cs = T.cs, c0 = colOf(ship.x), r0 = Math.floor((ship.y - T.y) / cs);
+    for (let r = Math.max(0, r0 - RANGE); r <= Math.min(T.rows - 1, r0 + RANGE); r++)
+      for (let c = Math.max(0, c0 - RANGE); c <= Math.min(C - 1, c0 + RANGE); c++) {
+        const i = r * C + c; if (T.hp[i] <= 0 || (c - c0) * (c - c0) + (r - r0) * (r - r0) > RANGE * RANGE || !exposed(i)) continue;
+        near[nearN++] = i; if (nearN >= near.length) return;
+      }
+  }
+  // poste de tir : à ~4 cubes du bloc exposé le plus proche (toute la planète), du côté vide
+  function relocate() {
+    const C = T.cols, cs = T.cs; let best = -1, bd = 1e18;
+    for (let i = 0; i < T.hp.length; i++) {
+      if (T.hp[i] <= 0 || !exposed(i)) continue;
+      const dx = T.x + (i % C + 0.5) * cs - ship.x, dy = T.y + (((i / C) | 0) + 0.5) * cs - ship.y, d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = i; }
+    }
+    if (best < 0) return;
+    ship.ti = best;
+    const c = best % C, r = (best / C) | 0, tx = T.x + (c + 0.5) * cs, ty = T.y + (r + 0.5) * cs, D = [[0, -1], [-1, 0], [1, 0], [0, 1]];
+    ship.hx = tx; ship.hy = ty - 4 * cs;
+    for (const [dx, dy] of D) {
+      const nc = c + dx, nr = r + dy; if (nc >= 0 && nr >= 0 && nc < C && nr < T.rows && T.hp[nr * C + nc] > 0) continue;
+      for (let dist = 4.5 * cs; dist > cs; dist -= cs * 0.5) { const hx = tx + dx * dist, hy = ty + dy * dist; if (cellIdx(hx, hy) < 0) { ship.hx = hx; ship.hy = hy; break; } }
+      break;
+    }
+  }
   function updateShip(dt) {
     const live = T && T.enter >= 1;
     if (live) {
-      ship.aimT -= dt; if (ship.ti < 0 || ship.aimT <= 0 || T.hp[ship.ti] <= 0) pickAim();
-      if (ship.ti >= 0) { ship.tx = T.x + (ship.ti % T.cols + 0.5) * T.cs; ship.ty = T.y + (((ship.ti / T.cols) | 0) + 0.5) * T.cs; }
-    } else { ship.tx = ship.x; ship.ty = ship.y + 100; }
-    ship.hT -= dt;
-    if (ship.hT <= 0) { // nouveau point de vol : dans le vide, du côté ouvert du bloc visé (entre dans les galeries)
-      ship.hT = 3.5 + rnd() * 3; ship.hx = ship.tx; ship.hy = ship.ty - 90;
-      if (T && ship.ti >= 0) {
-        const C = T.cols, i = ship.ti, c = i % C, r = (i / C) | 0, D = [[0, -1], [-1, 0], [1, 0], [0, 1]], o = (rnd() * 4) | 0;
-        for (let k = 0; k < 4; k++) {
-          const [dx, dy] = D[(k + o) % 4], nc = c + dx, nr = r + dy;
-          if (nc >= 0 && nr >= 0 && nc < C && nr < T.rows && T.hp[nr * C + nc] > 0) continue;
-          let dist = T.cs * (2.5 + rnd() * 3); const j = (rnd() - 0.5) * T.cs * 3;
-          for (; dist > T.cs; dist -= T.cs * 0.5) { const hx = ship.tx + dx * dist - dy * j, hy = ship.ty + dy * dist + dx * j; if (cellIdx(hx, hy) < 0) { ship.hx = hx; ship.hy = hy; break; } }
-          break;
+      scanT -= dt;
+      if (scanT <= 0 || ship.ti < 0 || T.hp[ship.ti] <= 0) {
+        scanT = 0.25; scanNear();
+        if (!nearN) relocate(); // plus rien à portée : on change de poste
+        else if (ship.ti < 0 || T.hp[ship.ti] <= 0) { // cible principale = cube exposé le plus proche
+          let bd = 1e9; for (let k = 0; k < nearN; k++) { const i = near[k], dx = T.x + (i % T.cols + 0.5) * T.cs - ship.x, dy = T.y + (((i / T.cols) | 0) + 0.5) * T.cs - ship.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; ship.ti = i; } }
         }
       }
-    }
-    const ax = (ship.hx - ship.x) * 1.1 - ship.vx * 1.6, ay = (ship.hy - ship.y) * 1.1 - ship.vy * 1.6;
+      if (ship.ti >= 0) { ship.tx = T.x + (ship.ti % T.cols + 0.5) * T.cs; ship.ty = T.y + (((ship.ti / T.cols) | 0) + 0.5) * T.cs; }
+    } else { ship.tx = ship.x; ship.ty = ship.y + 100; ship.hx = ship.x; ship.hy = ship.y; }
+    const bx = ship.hx + Math.sin(time * 0.7) * 5, by = ship.hy + Math.cos(time * 0.9) * 4; // léger flottement sur place
+    const ax = (bx - ship.x) * 1.1 - ship.vx * 1.6, ay = (by - ship.y) * 1.1 - ship.vy * 1.6;
     ship.vx += ax * dt; ship.vy += ay * dt; ship.x += ship.vx * dt; ship.y += ship.vy * dt;
     let want = Math.atan2(ship.ty - ship.y, ship.tx - ship.x), da = want - ship.ang;
     da = Math.atan2(Math.sin(da), Math.cos(da)); ship.ang += da * Math.min(1, dt * 2.5);
@@ -402,7 +415,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
     for (const o of rings) if (o.l > 0) o.l -= dt;
     for (const o of trc) if (o.l > 0) o.l -= dt;
     for (const o of texts) if (o.l > 0) { o.l -= dt; o.y -= 20 * dt; }
-    popT += dt; if (popT > 0.3) { if (pop > 0) ftext(popX, popY - 16, '+' + fmt(pop) + ' CR'); pop = popT = 0; }
+    for (let k = 0; k < FN; k++) if (fll[k] > 0) fll[k] -= dt;
     incT += dt; if (incT >= 1) { S.rate = S.rate * 0.7 + (incAcc / incT) * 0.3; incAcc = incT = 0; }
   }
 
@@ -447,6 +460,10 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; const gl = glow(t.pal[6], 32);
       for (let k = 0; k < BN[6] && k < 60; k++) { const i = BK[6][k]; ctx.drawImage(gl, t.x + (i % t.cols) * cs - cs * 0.5, t.y + ((i / t.cols) | 0) * cs - cs * 0.5, cs * 2, cs * 2); }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      // carré blanc sur les cubes qui viennent d'être touchés
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      for (let k = 0; k < FN; k++) if (fll[k] > 0) { ctx.globalAlpha = fll[k] / 0.18; ctx.strokeRect(flx[k] + 1, fly[k] + 1, cs - 2, cs - 2); }
+      ctx.globalAlpha = 1;
     }
     ctx.globalCompositeOperation = 'lighter';
     for (const o of trc) if (o.l > 0) { ctx.globalAlpha = o.l / 0.09; ctx.strokeStyle = '#4fe8ee'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(o.x1, o.y1); ctx.lineTo(o.x2, o.y2); ctx.stroke(); ctx.drawImage(glow('#4fe8ee', 32), o.x2 - 8, o.y2 - 8, 16, 16); }
@@ -479,7 +496,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
     ctx.strokeStyle = '#4fe8ee'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-2, 0); ctx.stroke();
     for (let i = 1; i < 4; i++) if (S.w[i].u) { ctx.fillStyle = E.WEAPONS[i].color; ctx.fillRect(-5 + (i - 1) * 3.5 - 4, i % 2 ? -7 : 4, 3, 3); }
     ctx.restore();
-    ctx.font = '700 14px ui-monospace,monospace'; ctx.textAlign = 'center';
+    ctx.font = '700 12px ui-monospace,monospace'; ctx.textAlign = 'center';
     for (const o of texts) if (o.l > 0) { ctx.globalAlpha = Math.min(1, o.l); ctx.fillStyle = o.c; ctx.fillText(o.t, o.x, o.y); }
     ctx.globalAlpha = 1;
     ctx.setTransform(k0, 0, 0, k0, 0, 0);
@@ -577,7 +594,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   window.addEventListener('pagehide', save); window.addEventListener('resize', resize); setInterval(save, 5000);
   load(); resize(); refresh(true); requestAnimationFrame((t) => { prev = t; frame(t); });
-  window.__GD = { S, ship, get T() { return T; }, fmt };
+  window.__GD = { S, ship, cam, get T() { return T; }, fmt };
 })();
 
 </script>
