@@ -70,13 +70,13 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
   'use strict';
   const WEAPONS = [
     // dmg/rate = valeurs de base ; dG/rG = croissance du coût ; rStep = +% cadence / niveau ; hits = cellules touchées (estimation sim)
-    { id: 'pulse',   name: 'IMPULSION',   color: '#00f6ff', unlock: 0,   dmg: 1.5, rate: 2,   cap: 16, dBase: 10,   dG: 1.28, rBase: 25,   rG: 1.30, rStep: 0.10, hits: 1 },
-    { id: 'laser',   name: 'LASER',   color: '#ff2bd6', unlock: 4e3, dmg: 7,   rate: 3,   cap: 8,  dBase: 900,  dG: 1.28, rBase: 2500, rG: 1.30, rStep: 0.10, hits: 2 },
-    { id: 'missile', name: 'MISSILE', color: '#ffe600', unlock: 2e5, dmg: 45,  rate: 0.55, cap: 3, dBase: 6e4,  dG: 1.28, rBase: 2e5,  rG: 1.32, rStep: 0.12, hits: 3 },
-    { id: 'drill',   name: 'FOREUSE',   color: '#39ff14', unlock: 8e6, dmg: 450, rate: 0.4, cap: 2,  dBase: 3e6,  dG: 1.28, rBase: 1e7,  rG: 1.32, rStep: 0.12, hits: 3 },
+    { id: 'pulse',   name: 'IMPULSION',   color: '#00f6ff', unlock: 0,   dmg: 1.5, rate: 0.9, cap: 6,  dBase: 10,   dG: 1.28, rBase: 25,   rG: 1.30, rStep: 0.05, hits: 1 },
+    { id: 'laser',   name: 'LASER',   color: '#ff2bd6', unlock: 4e3, dmg: 7,   rate: 1.2, cap: 4,  dBase: 900,  dG: 1.28, rBase: 2500, rG: 1.30, rStep: 0.05, hits: 2 },
+    { id: 'missile', name: 'MISSILE', color: '#ffe600', unlock: 2e5, dmg: 45,  rate: 0.3, cap: 1.2, dBase: 6e4,  dG: 1.28, rBase: 2e5,  rG: 1.32, rStep: 0.06, hits: 3 },
+    { id: 'drill',   name: 'FOREUSE',   color: '#39ff14', unlock: 8e6, dmg: 450, rate: 0.2, cap: 0.8, dBase: 3e6,  dG: 1.28, rBase: 1e7,  rG: 1.32, rStep: 0.06, hits: 3 },
   ];
   const DMG_EFF = 1.15;          // multiplicateur de dégâts par niveau
-  const HP_GROW = 1.15, HP_BASE = 0.6; // PV d'un cube (les dégâts en trop traversent vers le cube suivant)
+  const HP_GROW = 1.15, HP_BASE = 3;   // PV d'un cube (les dégâts en trop traversent vers le cube suivant)
   const INC = { base: 150, g: 1.55, step: 0.10 }; // upgrade de revenu global
 
   const E = {
@@ -91,11 +91,11 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
     shots: (dl) => Math.min(5, 1 + Math.floor(dl / 12)),      // nb de canons Pulse
     pierce: (w, dl) => w.hits + Math.floor(dl / 15),            // pénétration laser/foreuse
     hpAt: (L) => HP_BASE * Math.pow(HP_GROW, L - 1),
-    valueAt: (L) => 0.3 * HP_BASE * Math.pow(HP_GROW, L - 1),
+    valueAt: (L) => 0.6 * HP_BASE * Math.pow(HP_GROW, L - 1),
     // forme du secteur L : boss tous les 10, planète sinon
     kind: (L) => (L % 10 === 0 ? 'boss' : 'planet'),
     // planète entière à l'écran : rayon en cubes (la taille d'un cube s'adapte à l'écran)
-    radiusAt: (L) => Math.min(45, 16 + Math.floor(L / 2)) + (E.kind(L) === 'boss' ? 4 : 0), // planètes géantes, plus grandes que l'écran
+    radiusAt: (L) => Math.min(45, 11 + Math.floor(L * 0.75)) + (E.kind(L) === 'boss' ? 4 : 0), // planètes géantes, plus grandes que l'écran
     // objectif d'un secteur = nb de cellules à détruire (le terrain, lui, est bien plus grand)
     // nb de cubes à détruire = TOUS les cubes du secteur (approx. utilisée par la sim ; le jeu compte les vrais)
     goal: (L) => Math.round(Math.PI * Math.pow(E.radiusAt(L) + 0.3, 2)),
@@ -331,7 +331,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
       const w = E.WEAPONS[i]; if (!S.w[i].u) continue;
       const l = wl(i), d = E.dmg(w, l), r = E.rate(w, E.rlvl(l));
       if (w.id === 'laser') {
-        if (rayBurn(nx, ny, ca, sa, d * r * E.pierce(w, l) * dt, 6)) beam = { x: nx, y: ny, ex: rhx, ey: rhy, l };
+        if (rayBurn(nx, ny, ca, sa, d * r * E.pierce(w, l) * dt, 1)) // tir direct : seul le cube touché beam = { x: nx, y: ny, ex: rhx, ey: rhy, l };
         continue;
       }
       cd[i] -= dt;
@@ -340,7 +340,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
         if (w.id === 'pulse') { // traits instantanés, en éventail selon le nombre de canons
           const n = E.shots(l);
           for (let s = 0; s < n && T; s++) {
-            const a = ship.ang + (s - (n - 1) / 2) * 0.07, ok = rayBurn(nx, ny, Math.cos(a), Math.sin(a), d / n * 1.15, 4);
+            const a = ship.ang + (s - (n - 1) / 2) * 0.07, ok = rayBurn(nx, ny, Math.cos(a), Math.sin(a), d / n * 1.15, 1); // tir direct : pas de zone d'impact
             tracer(nx, ny, rhx, rhy); if (ok) spark(rhx, rhy, '#4fe8ee', 1, 60, 2);
           }
         } else if (w.id === 'missile') { const a = ship.ang + (rnd() - 0.5) * 0.5; newProj(2, nx, ny, Math.cos(a), Math.sin(a), 80, d, 0); }
@@ -363,7 +363,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
     } else { ship.tx = ship.x; ship.ty = ship.y + 100; }
     ship.hT -= dt;
     if (ship.hT <= 0) { // nouveau point de vol : dans le vide, du côté ouvert du bloc visé (entre dans les galeries)
-      ship.hT = 2.2 + rnd() * 2.2; ship.hx = ship.tx; ship.hy = ship.ty - 90;
+      ship.hT = 3.5 + rnd() * 3; ship.hx = ship.tx; ship.hy = ship.ty - 90;
       if (T && ship.ti >= 0) {
         const C = T.cols, i = ship.ti, c = i % C, r = (i / C) | 0, D = [[0, -1], [-1, 0], [1, 0], [0, 1]], o = (rnd() * 4) | 0;
         for (let k = 0; k < 4; k++) {
@@ -375,10 +375,10 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:500 13px/1.25 ui-
         }
       }
     }
-    const ax = (ship.hx - ship.x) * 2.5 - ship.vx * 2.2, ay = (ship.hy - ship.y) * 2.5 - ship.vy * 2.2;
+    const ax = (ship.hx - ship.x) * 1.1 - ship.vx * 1.6, ay = (ship.hy - ship.y) * 1.1 - ship.vy * 1.6;
     ship.vx += ax * dt; ship.vy += ay * dt; ship.x += ship.vx * dt; ship.y += ship.vy * dt;
     let want = Math.atan2(ship.ty - ship.y, ship.tx - ship.x), da = want - ship.ang;
-    da = Math.atan2(Math.sin(da), Math.cos(da)); ship.ang += da * Math.min(1, dt * 4);
+    da = Math.atan2(Math.sin(da), Math.cos(da)); ship.ang += da * Math.min(1, dt * 2.5);
     // traînée de réacteur
     const sp = Math.hypot(ship.vx, ship.vy);
     if (rnd() < 0.35 + sp / 200) spark(ship.x - Math.cos(ship.ang) * 10, ship.y - Math.sin(ship.ang) * 10, rnd() < 0.5 ? '#ff2bd6' : '#4fe8ee', 1, 20, 2, 0);

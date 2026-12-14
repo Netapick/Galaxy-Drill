@@ -223,7 +223,7 @@
       const w = E.WEAPONS[i]; if (!S.w[i].u) continue;
       const l = wl(i), d = E.dmg(w, l), r = E.rate(w, E.rlvl(l));
       if (w.id === 'laser') {
-        if (rayBurn(nx, ny, ca, sa, d * r * E.pierce(w, l) * dt, 6)) beam = { x: nx, y: ny, ex: rhx, ey: rhy, l };
+        if (rayBurn(nx, ny, ca, sa, d * r * E.pierce(w, l) * dt, 1)) // tir direct : seul le cube touché beam = { x: nx, y: ny, ex: rhx, ey: rhy, l };
         continue;
       }
       cd[i] -= dt;
@@ -232,7 +232,7 @@
         if (w.id === 'pulse') { // traits instantanés, en éventail selon le nombre de canons
           const n = E.shots(l);
           for (let s = 0; s < n && T; s++) {
-            const a = ship.ang + (s - (n - 1) / 2) * 0.07, ok = rayBurn(nx, ny, Math.cos(a), Math.sin(a), d / n * 1.15, 4);
+            const a = ship.ang + (s - (n - 1) / 2) * 0.07, ok = rayBurn(nx, ny, Math.cos(a), Math.sin(a), d / n * 1.15, 1); // tir direct : pas de zone d'impact
             tracer(nx, ny, rhx, rhy); if (ok) spark(rhx, rhy, '#4fe8ee', 1, 60, 2);
           }
         } else if (w.id === 'missile') { const a = ship.ang + (rnd() - 0.5) * 0.5; newProj(2, nx, ny, Math.cos(a), Math.sin(a), 80, d, 0); }
@@ -255,7 +255,7 @@
     } else { ship.tx = ship.x; ship.ty = ship.y + 100; }
     ship.hT -= dt;
     if (ship.hT <= 0) { // nouveau point de vol : dans le vide, du côté ouvert du bloc visé (entre dans les galeries)
-      ship.hT = 2.2 + rnd() * 2.2; ship.hx = ship.tx; ship.hy = ship.ty - 90;
+      ship.hT = 3.5 + rnd() * 3; ship.hx = ship.tx; ship.hy = ship.ty - 90;
       if (T && ship.ti >= 0) {
         const C = T.cols, i = ship.ti, c = i % C, r = (i / C) | 0, D = [[0, -1], [-1, 0], [1, 0], [0, 1]], o = (rnd() * 4) | 0;
         for (let k = 0; k < 4; k++) {
@@ -267,10 +267,10 @@
         }
       }
     }
-    const ax = (ship.hx - ship.x) * 2.5 - ship.vx * 2.2, ay = (ship.hy - ship.y) * 2.5 - ship.vy * 2.2;
+    const ax = (ship.hx - ship.x) * 1.1 - ship.vx * 1.6, ay = (ship.hy - ship.y) * 1.1 - ship.vy * 1.6;
     ship.vx += ax * dt; ship.vy += ay * dt; ship.x += ship.vx * dt; ship.y += ship.vy * dt;
     let want = Math.atan2(ship.ty - ship.y, ship.tx - ship.x), da = want - ship.ang;
-    da = Math.atan2(Math.sin(da), Math.cos(da)); ship.ang += da * Math.min(1, dt * 4);
+    da = Math.atan2(Math.sin(da), Math.cos(da)); ship.ang += da * Math.min(1, dt * 2.5);
     // traînée de réacteur
     const sp = Math.hypot(ship.vx, ship.vy);
     if (rnd() < 0.35 + sp / 200) spark(ship.x - Math.cos(ship.ang) * 10, ship.y - Math.sin(ship.ang) * 10, rnd() < 0.5 ? '#ff2bd6' : '#4fe8ee', 1, 20, 2, 0);
